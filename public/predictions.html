@@ -33,7 +33,6 @@
         .user-info { font-size: 1.1em; font-weight: bold; }
         .user-info span { color: #4ecca3; font-weight: bold; }
         .btn { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.9em; text-decoration: none; display: inline-block; transition: all 0.3s; }
-        .btn-logout { background: linear-gradient(135deg, #e94560 0%, #c73650 100%); color: white; }
         .btn-accept { background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%); color: black; width: 100%; margin-top: 10px; font-size: 1.1em; }
         .btn-accept:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(255, 215, 0, 0.4); }
         .btn-accept:disabled { background: #333; color: #666; cursor: not-allowed; transform: none; box-shadow: none; }
@@ -60,7 +59,7 @@
 
         <div class="user-bar">
             <div class="user-info" id="userInfo">Loading...</div>
-            <div id="authButtons"></div>
+            <!-- 🗑️ Logout button removed - now only in Profile page -->
         </div>
 
         <header>
@@ -83,14 +82,6 @@
         } else {
             // 🔒 SECURITY FIRST: Escape username to prevent XSS
             document.getElementById('userInfo').innerHTML = `Welcome, <span>${escapeHTML(username)}</span>! | Balance: <span>${userPoints}</span> Points`;
-            document.getElementById('authButtons').innerHTML = `
-                <button class="btn btn-logout" onclick="logout()">Logout</button>
-            `;
-        }
-
-        function logout() {
-            localStorage.clear();
-            window.location.href = '/login.html';
         }
 
         // 🔒 SECURITY FIRST: Prevent XSS by escaping HTML characters
