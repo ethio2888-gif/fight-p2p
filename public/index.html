@@ -48,18 +48,6 @@
             transition: color 0.3s;
         }
         .user-info a:hover { color: #ffd700; }
-        .btn-logout {
-            padding: 8px 14px;
-            background: rgba(233, 69, 96, 0.15);
-            color: #e94560;
-            border: 1px solid rgba(233, 69, 96, 0.3);
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: 600;
-            font-size: 0.8em;
-            transition: all 0.3s;
-        }
-        .btn-logout:hover { background: #e94560; color: white; }
 
         header { text-align: center; padding: 20px 0 30px; }
         h1 {
@@ -440,7 +428,7 @@
     <div class="container">
         <div class="top-bar glass-panel" id="topBar">
             <div class="user-info" id="userInfo"></div>
-            <button class="btn-logout" id="logoutBtn" style="display: none;" onclick="logout()">Logout</button>
+            <!-- 🗑️ Logout button removed - now only in Profile page -->
         </div>
 
         <header>
@@ -541,21 +529,12 @@
 
         function initializeUserInterface() {
             const userInfoDiv = document.getElementById('userInfo');
-            const logoutBtn = document.getElementById('logoutBtn');
             
             if (token && username) {
                 userInfoDiv.innerHTML = `Welcome, <a href="/profile.html">${escapeHTML(username)}</a>!`;
-                logoutBtn.style.display = 'block';
             } else {
                 userInfoDiv.innerHTML = `Welcome, Guest!`;
-                logoutBtn.style.display = 'none';
             }
-        }
-
-        function logout() {
-            localStorage.clear();
-            sessionStorage.clear();
-            window.location.href = '/login.html';
         }
 
         async function loadOrganizations() {
