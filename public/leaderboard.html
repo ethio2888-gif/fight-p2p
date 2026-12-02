@@ -78,8 +78,6 @@
         .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(0,0,0,0.3); }
         .btn:active { transform: translateY(0); }
 
-        .btn-logout { background: linear-gradient(135deg, #e94560 0%, #c73650 100%); color: white; }
-
         /* --- Header --- */
         header { text-align: center; padding: 40px 0 30px; margin-bottom: 20px; }
         h1 {
@@ -160,7 +158,7 @@
 
         <div class="user-bar glass-panel">
             <div class="user-info" id="userInfo">Loading...</div>
-            <div id="authButtons"></div>
+            <!-- 🗑️ Logout button removed - now only in Profile page -->
         </div>
 
         <header>
@@ -190,17 +188,8 @@
             // 🔒 Security: Escape username before injecting into DOM
             const safeUsername = escapeHTML(username);
             document.getElementById('userInfo').innerHTML = `Welcome, <span>${safeUsername}</span>! | Balance: <span>${userPoints}</span> Points`;
-            document.getElementById('authButtons').innerHTML = `
-                <button class="btn btn-logout" onclick="logout()">Logout</button>
-            `;
         } else {
             document.getElementById('userInfo').innerHTML = `Welcome, Guest!`;
-            document.getElementById('authButtons').innerHTML = `<a href="/login.html" class="btn btn-logout" style="background: linear-gradient(135deg, #4ecca3 0%, #3fa890 100%); color: #0f0f1a;">Login</a>`;
-        }
-
-        function logout() {
-            localStorage.clear();
-            window.location.href = '/login.html';
         }
 
         async function loadLeaderboard() {
