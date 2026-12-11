@@ -172,7 +172,6 @@
         }
         .fighter:hover .fighter-name { color: #ffd700; }
         
-        /* 🆕 Winner/Loser Styling for Finished Fights */
         .winner-glow {
             border: 2px solid #ffd700 !important;
             box-shadow: 0 0 15px rgba(255, 215, 0, 0.4) !important;
@@ -229,7 +228,6 @@
             flex-shrink: 0 !important;
         }
 
-        /* 🆕 AI Prediction Bar Styles */
         .ai-prediction-bar {
             margin: 15px 0;
             padding: 12px;
@@ -415,6 +413,34 @@
         .modal-header h2 { color: #ffd700; font-size: 1.4em; }
         .close-modal { background: none; border: none; color: #888; font-size: 1.5em; cursor: pointer; transition: color 0.2s; }
         .close-modal:hover { color: #fff; }
+        
+        /* 🆕 Voice Button Styles */
+        .voice-btn {
+            background: none;
+            border: 2px solid #4ecca3;
+            color: #4ecca3;
+            font-size: 1.2em;
+            cursor: pointer;
+            padding: 6px 12px;
+            border-radius: 8px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .voice-btn:hover {
+            background: rgba(78, 204, 163, 0.15);
+            transform: scale(1.05);
+        }
+        .voice-btn.speaking {
+            background: rgba(78, 204, 163, 0.2);
+            animation: pulse 1.5s infinite;
+        }
+        .voice-btn .voice-text {
+            font-size: 0.7em;
+            font-weight: 600;
+        }
+        
         .fighter-stats { display: flex; justify-content: space-around; background: rgba(0,0,0,0.3); padding: 15px; border-radius: 12px; margin-bottom: 20px; }
         .stat-box { text-align: center; }
         .stat-value { font-size: 1.4em; font-weight: 800; color: #fff; }
@@ -423,7 +449,6 @@
         .stat-value.loss { color: #e94560; }
         .stat-value.draw { color: #ffd700; }
         
-        /* 🆕 Advanced Analytics Styles */
         .advanced-stats { 
             background: rgba(0,0,0,0.3); 
             padding: 15px; 
@@ -547,7 +572,6 @@
     <div class="container">
         <div class="top-bar glass-panel" id="topBar">
             <div class="user-info" id="userInfo"></div>
-            <!-- 🗑️ Logout button removed - now only in Profile page -->
         </div>
 
         <header>
@@ -559,12 +583,9 @@
 
         <div id="organizations-container" class="organizations-section">
             <h2 class="section-title">🏢 Choose Organization</h2>
-            <div id="org-scroll-container" class="org-scroll-container">
-                <!-- Organizations will be injected here -->
-            </div>
+            <div id="org-scroll-container" class="org-scroll-container"></div>
         </div>
 
-        <!-- 🆕 Split into Two Sections -->
         <div id="upcoming-section" class="fights-section">
             <h2 class="section-title">🔥 Upcoming Fights</h2>
             <div id="upcoming-fights-container"></div>
@@ -587,23 +608,25 @@
         </footer>
     </div>
 
-    <!-- 🆕 Fighter Profile Modal with Advanced Analytics -->
+    <!-- 🆕 Fighter Profile Modal with Voice Feature -->
     <div id="fighter-modal" class="modal-overlay" onclick="closeFighterProfile(event)">
         <div class="modal-content glass-panel" onclick="event.stopPropagation()">
             <div class="modal-header">
                 <h2 id="modal-fighter-name">Fighter Name</h2>
-                <button class="close-modal" onclick="closeFighterProfile()">✕</button>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <button class="voice-btn" id="voice-btn" onclick="toggleVoice()">
+                        <span id="voice-icon">🔊</span>
+                        <span class="voice-text" id="voice-text">Listen</span>
+                    </button>
+                    <button class="close-modal" onclick="closeFighterProfile()">✕</button>
+                </div>
             </div>
             <div id="modal-fighter-stats" class="fighter-stats">
                 <p style="text-align:center; width:100%; color:#888;">⏳ Loading stats...</p>
             </div>
-            <div id="modal-advanced-stats" class="advanced-stats" style="display: none;">
-                <!-- Advanced analytics injected here -->
-            </div>
+            <div id="modal-advanced-stats" class="advanced-stats" style="display: none;"></div>
             <h3 style="margin: 0 0 10px; color: #ffd700; font-size: 1em; font-weight: 700;">Recent History</h3>
-            <div id="modal-fighter-history" class="history-list">
-                <!-- History items injected here -->
-            </div>
+            <div id="modal-fighter-history" class="history-list"></div>
         </div>
     </div>
 
@@ -631,7 +654,9 @@
         const token = localStorage.getItem('token');
         const username = localStorage.getItem('username');
         const isVerified = localStorage.getItem('isVerified') === 'true';
-        let selectedOrgId = null; 
+        let selectedOrgId = null;
+        let currentFighterStats = null; // 🆕 Store stats for voice
+        let isSpeaking = false; // 🆕 Track voice state
 
         // 🔒 SECURITY FIRST: Prevent XSS by escaping HTML characters
         function escapeHTML(str) {
@@ -651,7 +676,6 @@
 
         function initializeUserInterface() {
             const userInfoDiv = document.getElementById('userInfo');
-            
             if (token && username) {
                 userInfoDiv.innerHTML = `Welcome, <a href="/profile.html">${escapeHTML(username)}</a>!`;
             } else {
@@ -677,7 +701,6 @@
         function renderOrganizations(orgs) {
             const container = document.getElementById('org-scroll-container');
             container.innerHTML = '';
-            
             const allCard = document.createElement('div');
             allCard.className = `org-card ${selectedOrgId === null ? 'active' : ''}`;
             allCard.innerHTML = `<div style="font-size: 2em; margin-bottom: 8px;">🔥</div><div class="org-name">All Fights</div>`;
@@ -697,17 +720,13 @@
         function selectOrganization(orgId, element) {
             selectedOrgId = orgId;
             document.querySelectorAll('.org-card').forEach(c => c.classList.remove('active'));
-            if (element) {
-                element.classList.add('active');
-            }
-            loadFights(); 
+            if (element) element.classList.add('active');
+            loadFights();
         }
 
-        // 🚀 HIGH TRAFFIC: Robust filtering & 24-hour auto-hide logic with backward compatibility
         async function loadFights() {
             const upcomingContainer = document.getElementById('upcoming-fights-container');
             const finishedContainer = document.getElementById('finished-fights-container');
-            
             upcomingContainer.innerHTML = '<p style="text-align:center; color:#888; padding:20px;">⏳ Loading fights from database...</p>';
             finishedContainer.innerHTML = '';
 
@@ -724,18 +743,15 @@
                 }
 
                 const upcomingFights = fights.filter(f => f.status === 'upcoming' || f.status === 'live');
-                
-                // 🆕 Backward Compatibility: If finishedAt is missing, fallback to updatedAt
                 const finishedFights = fights.filter(f => {
                     if (f.status === 'finished') {
                         const finishTime = f.finishedAt ? new Date(f.finishedAt).getTime() : new Date(f.updatedAt).getTime();
                         const hoursSinceFinish = (Date.now() - finishTime) / (1000 * 60 * 60);
-                        return hoursSinceFinish <= 24; 
+                        return hoursSinceFinish <= 24;
                     }
                     return false;
                 });
 
-                // Render Upcoming (Always show the section, even if empty)
                 document.getElementById('upcoming-section').style.display = 'block';
                 if (upcomingFights.length > 0) {
                     upcomingContainer.innerHTML = '';
@@ -746,7 +762,6 @@
                     upcomingContainer.innerHTML = '<p style="text-align:center; color:#888; padding:20px;">No upcoming fights at the moment. Check back soon!</p>';
                 }
 
-                // Render Finished
                 if (finishedFights.length > 0) {
                     document.getElementById('finished-section').style.display = 'block';
                     finishedContainer.innerHTML = '';
@@ -756,14 +771,12 @@
                 } else {
                     document.getElementById('finished-section').style.display = 'none';
                 }
-
             } catch (error) {
                 console.error('Error loading fights:', error);
-                upcomingContainer.innerHTML = `<p style="text-align:center; color:#e94560; padding:20px;">⚠️ Failed to load fights.<br><small>Check console (F12) for details.</small></p>`;
+                upcomingContainer.innerHTML = `<p style="text-align:center; color:#e94560; padding:20px;">⚠️ Failed to load fights.</p>`;
             }
         }
 
-        // 🆕 New Clean Card Structure with AI Prediction Bar, Winner Highlighting & Comments
         async function createFightCard(fight) {
             const card = document.createElement('div');
             card.className = 'fight-card glass-panel';
@@ -778,13 +791,12 @@
                 statusText = '🏁 FINISHED';
             }
 
-            // Determine winner for styling
             let fighter1Class = '';
             let fighter2Class = '';
             let hintHtml = `<div class="predict-hint">Click to Predict</div>`;
 
             if (fight.status === 'finished') {
-                hintHtml = ''; // No predict hint for finished fights
+                hintHtml = '';
                 if (fight.winner === 'red') {
                     fighter1Class = 'winner-glow';
                     fighter2Class = 'loser-dim';
@@ -794,20 +806,16 @@
                 }
             }
 
-            // Check if comments should be closed (finished > 24 hours ago)
             let commentsClosed = false;
             if (fight.status === 'finished') {
                 const finishTime = fight.finishedAt ? new Date(fight.finishedAt).getTime() : new Date(fight.updatedAt).getTime();
                 const hoursSinceFinish = (Date.now() - finishTime) / (1000 * 60 * 60);
-                if (hoursSinceFinish > 24) {
-                    commentsClosed = true;
-                }
+                if (hoursSinceFinish > 24) commentsClosed = true;
             }
 
             const clickAction = fight.status !== 'finished' ? `onclick="openPrediction('${fight._id}', 'red', '${escapeHTML(fight.fighter1.name)}')"` : '';
             const clickAction2 = fight.status !== 'finished' ? `onclick="openPrediction('${fight._id}', 'blue', '${escapeHTML(fight.fighter2.name)}')"` : '';
 
-            // 🆕 AI Prediction Bar (for upcoming fights only)
             let aiPredictionHtml = '';
             if (fight.status === 'upcoming' || fight.status === 'live') {
                 aiPredictionHtml = `
@@ -848,9 +856,7 @@
                         ${hintHtml}
                     </div>
                 </div>
-                
                 ${aiPredictionHtml}
-                
                 ${fight.status !== 'finished' ? `
                 <div id="prediction-panel-${fight._id}" class="prediction-panel" style="display: none;">
                     <div class="prediction-header">
@@ -872,7 +878,6 @@
                     <div id="message-${fight._id}" class="message"></div>
                 </div>
                 ` : ''}
-
                 <div class="comments-section">
                     <button class="btn-toggle-comments" onclick="toggleComments('${fight._id}', '${fight.status}')">
                         💬 <span id="comment-count-${fight._id}">Comments</span>
@@ -893,7 +898,6 @@
                 </div>
             `;
 
-            // 🆕 Load AI Prediction for upcoming fights
             if (fight.status === 'upcoming' || fight.status === 'live') {
                 loadAIPrediction(fight._id, fight.fighter1.name, fight.fighter2.name);
             }
@@ -901,25 +905,21 @@
             return card;
         }
 
-        // 🆕 Load AI Prediction from Backend
         async function loadAIPrediction(fightId, fighter1Name, fighter2Name) {
             try {
                 const response = await fetch(`/api/fights/fight-prediction?fighter1=${encodeURIComponent(fighter1Name)}&fighter2=${encodeURIComponent(fighter2Name)}`);
                 const data = await response.json();
-                
                 if (data.success) {
                     const { prediction } = data.data;
                     const bar1 = document.getElementById(`ai-bar-f1-${fightId}`);
                     const bar2 = document.getElementById(`ai-bar-f2-${fightId}`);
                     const confidenceEl = document.getElementById(`ai-confidence-${fightId}`);
-                    
                     if (bar1 && bar2) {
                         bar1.style.width = `${prediction.fighter1Prediction}%`;
                         bar1.textContent = `${prediction.fighter1Prediction}%`;
                         bar2.style.width = `${prediction.fighter2Prediction}%`;
                         bar2.textContent = `${prediction.fighter2Prediction}%`;
                     }
-                    
                     if (confidenceEl) {
                         const confidenceText = prediction.confidence === 'high' ? '🔥 High' : prediction.confidence === 'medium' ? '⚡ Medium' : '💨 Low';
                         confidenceEl.textContent = confidenceText;
@@ -936,9 +936,103 @@
             }
         }
 
-        // 🆕 Fighter Profile Modal Functions with Advanced Analytics
+        // 🆕 Voice Feature Functions (Web Speech API)
+        function toggleVoice() {
+            if (!currentFighterStats) return;
+            
+            if (isSpeaking) {
+                stopSpeaking();
+            } else {
+                speakFighterStats();
+            }
+        }
+
+        function speakFighterStats() {
+            // 🔒 SECURITY FIRST: Check if browser supports SpeechSynthesis
+            if (!('speechSynthesis' in window)) {
+                alert('Your browser does not support voice features.');
+                return;
+            }
+
+            // Stop any ongoing speech
+            window.speechSynthesis.cancel();
+
+            const stats = currentFighterStats;
+            const fighterName = document.getElementById('modal-fighter-name').textContent;
+            
+            // 🆕 Build speech text
+            let speechText = `${fighterName} has ${stats.wins} wins, ${stats.losses} losses, and ${stats.draws} draws. `;
+            speechText += `Win rate is ${stats.winRate} percent. `;
+            
+            if (stats.recentForm && stats.recentForm.length > 0) {
+                const formText = stats.recentForm.map(r => r === 'W' ? 'Win' : r === 'L' ? 'Loss' : 'Draw').join(', ');
+                speechText += `Recent form: ${formText}. `;
+            }
+            
+            if (stats.currentStreak > 0) {
+                const streakText = stats.streakType === 'win' ? 'wins' : stats.streakType === 'loss' ? 'losses' : 'draws';
+                speechText += `Current streak: ${stats.currentStreak} ${streakText}.`;
+            }
+
+            // 🚀 HIGH TRAFFIC: Use browser's built-in TTS (No server load)
+            const utterance = new SpeechSynthesisUtterance(speechText);
+            utterance.lang = 'en-US'; // English (Amharic not widely supported)
+            utterance.rate = 1.0; // Normal speed
+            utterance.pitch = 1.0; // Normal pitch
+            utterance.volume = 1.0; // Full volume
+
+            utterance.onstart = () => {
+                isSpeaking = true;
+                const voiceBtn = document.getElementById('voice-btn');
+                const voiceIcon = document.getElementById('voice-icon');
+                const voiceText = document.getElementById('voice-text');
+                if (voiceBtn) voiceBtn.classList.add('speaking');
+                if (voiceIcon) voiceIcon.textContent = '⏸️';
+                if (voiceText) voiceText.textContent = 'Stop';
+            };
+
+            utterance.onend = () => {
+                isSpeaking = false;
+                const voiceBtn = document.getElementById('voice-btn');
+                const voiceIcon = document.getElementById('voice-icon');
+                const voiceText = document.getElementById('voice-text');
+                if (voiceBtn) voiceBtn.classList.remove('speaking');
+                if (voiceIcon) voiceIcon.textContent = '🔊';
+                if (voiceText) voiceText.textContent = 'Listen';
+            };
+
+            utterance.onerror = (event) => {
+                console.error('Speech error:', event);
+                isSpeaking = false;
+                const voiceBtn = document.getElementById('voice-btn');
+                const voiceIcon = document.getElementById('voice-icon');
+                const voiceText = document.getElementById('voice-text');
+                if (voiceBtn) voiceBtn.classList.remove('speaking');
+                if (voiceIcon) voiceIcon.textContent = '🔊';
+                if (voiceText) voiceText.textContent = 'Listen';
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function stopSpeaking() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+            isSpeaking = false;
+            const voiceBtn = document.getElementById('voice-btn');
+            const voiceIcon = document.getElementById('voice-icon');
+            const voiceText = document.getElementById('voice-text');
+            if (voiceBtn) voiceBtn.classList.remove('speaking');
+            if (voiceIcon) voiceIcon.textContent = '🔊';
+            if (voiceText) voiceText.textContent = 'Listen';
+        }
+
         async function openFighterProfile(fighterName, event) {
-            if (event) event.stopPropagation(); 
+            if (event) event.stopPropagation();
+            
+            // 🆕 Stop any ongoing speech when opening new profile
+            stopSpeaking();
             
             const modal = document.getElementById('fighter-modal');
             const nameEl = document.getElementById('modal-fighter-name');
@@ -951,6 +1045,7 @@
             statsEl.innerHTML = '<p style="text-align:center; width:100%; color:#888;">⏳ Loading stats...</p>';
             advancedStatsEl.style.display = 'none';
             historyEl.innerHTML = '';
+            currentFighterStats = null; // 🆕 Reset stats
 
             try {
                 const response = await fetch(`/api/fights/fighter-history?name=${encodeURIComponent(fighterName)}`);
@@ -958,8 +1053,8 @@
                 
                 if (data.success) {
                     const { stats, history } = data.data;
+                    currentFighterStats = stats; // 🆕 Store for voice
                     
-                    // Basic stats
                     statsEl.innerHTML = `
                         <div class="stat-box"><div class="stat-value win">${stats.wins}</div><div class="stat-label">Wins</div></div>
                         <div class="stat-box"><div class="stat-value loss">${stats.losses}</div><div class="stat-label">Losses</div></div>
@@ -967,11 +1062,8 @@
                         <div class="stat-box"><div class="stat-value">${stats.total}</div><div class="stat-label">Total</div></div>
                     `;
                     
-                    // 🆕 Advanced Analytics
                     if (stats.total > 0) {
                         advancedStatsEl.style.display = 'block';
-                        
-                        // Recent Form HTML
                         const recentFormHtml = stats.recentForm && stats.recentForm.length > 0 
                             ? `<div style="margin-bottom: 12px;">
                                  <div style="font-size: 0.8em; color: #888; margin-bottom: 6px;">Recent Form (Last 5)</div>
@@ -980,12 +1072,9 @@
                                  </div>
                                </div>`
                             : '';
-                        
-                        // Streak Info HTML
                         const streakHtml = stats.currentStreak > 0 
                             ? `<div class="streak-info">🔥 Current Streak: <strong>${stats.currentStreak} ${stats.streakType === 'win' ? 'Wins' : stats.streakType === 'loss' ? 'Losses' : 'Draws'}</strong></div>`
                             : '';
-                        
                         advancedStatsEl.innerHTML = `
                             <div class="advanced-stats-title">📊 Advanced Analytics</div>
                             <div class="win-rate-bar">
@@ -1002,7 +1091,6 @@
                         `;
                     }
                     
-                    // History
                     if (history.length === 0) {
                         historyEl.innerHTML = '<p style="text-align:center; color:#888; padding: 20px;">No past fights recorded yet.</p>';
                     } else {
@@ -1027,30 +1115,26 @@
 
         function closeFighterProfile(event) {
             if (event && event.target !== event.currentTarget && !event.target.classList.contains('close-modal')) return;
+            stopSpeaking(); // 🆕 Stop voice when closing modal
             document.getElementById('fighter-modal').style.display = 'none';
         }
 
-        // 🆕 Prediction Flow Functions
         function openPrediction(fightId, fighterChoice, fighterName) {
             if (!token || !username) {
                 alert('Please login first to predict!');
                 window.location.href = '/login.html';
                 return;
             }
-            
             document.querySelectorAll('.prediction-panel').forEach(p => p.style.display = 'none');
-            
             const panel = document.getElementById(`prediction-panel-${fightId}`);
             if (panel) {
                 panel.style.display = 'block';
                 document.getElementById(`selected-fighter-name-${fightId}`).textContent = fighterName;
                 panel.dataset.fighterChoice = fighterChoice;
                 panel.dataset.fighterName = fighterName;
-                
                 const msgDiv = document.getElementById(`message-${fightId}`);
                 msgDiv.className = 'message';
                 msgDiv.style.display = 'none';
-                
                 panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         }
@@ -1063,13 +1147,10 @@
         function setAmount(fightId, amount) {
             const input = document.getElementById(`custom-amount-${fightId}`);
             input.value = amount;
-            
             const panel = document.getElementById(`prediction-panel-${fightId}`);
             panel.querySelectorAll('.quick-prediction-btn').forEach(btn => {
                 btn.classList.remove('active');
-                if (parseInt(btn.textContent) === amount) {
-                    btn.classList.add('active');
-                }
+                if (parseInt(btn.textContent) === amount) btn.classList.add('active');
             });
         }
 
@@ -1080,22 +1161,10 @@
             const amount = parseInt(document.getElementById(`custom-amount-${fightId}`).value);
             const msgDiv = document.getElementById(`message-${fightId}`);
 
-            if (isNaN(amount) || amount < 50) { 
-                showMessageLocal(msgDiv, 'error', '❌ Minimum prediction is 50 points!'); 
-                return; 
-            }
-            if (amount > 10000) { 
-                showMessageLocal(msgDiv, 'error', '❌ Maximum prediction is 10,000 points!'); 
-                return; 
-            }
-            if (userPoints < amount) { 
-                showMessageLocal(msgDiv, 'error', '❌ Insufficient points!'); 
-                return; 
-            }
-            if (amount > 5000 && !isVerified) {
-                showMessageLocal(msgDiv, 'warning', '⚠️ Predictions over 5,000 points require ID verification. Please go to your Profile to verify.');
-                return;
-            }
+            if (isNaN(amount) || amount < 50) { showMessageLocal(msgDiv, 'error', '❌ Minimum prediction is 50 points!'); return; }
+            if (amount > 10000) { showMessageLocal(msgDiv, 'error', '❌ Maximum prediction is 10,000 points!'); return; }
+            if (userPoints < amount) { showMessageLocal(msgDiv, 'error', '❌ Insufficient points!'); return; }
+            if (amount > 5000 && !isVerified) { showMessageLocal(msgDiv, 'warning', '⚠️ Predictions over 5,000 points require ID verification.'); return; }
 
             showMessageLocal(msgDiv, 'success', '⏳ Processing...');
 
@@ -1110,7 +1179,6 @@
                     userPoints = data.newBalance || (userPoints - amount);
                     localStorage.setItem('balance', userPoints);
                     showMessageLocal(msgDiv, 'success', `✅ Prediction placed on ${fighterName}!`);
-                    
                     panel.innerHTML = '<div style="text-align:center; color:#4ecca3; padding: 20px; font-weight:bold;">✅ Prediction Successfully Placed!</div>';
                     setTimeout(() => window.location.reload(), 1500);
                 } else {
@@ -1121,14 +1189,11 @@
             }
         }
 
-        // 🆕 Comments Flow Functions
         async function toggleComments(fightId, fightStatus) {
             const container = document.getElementById(`comments-container-${fightId}`);
             const form = document.getElementById(`comment-form-${fightId}`);
-            
             if (container.style.display === 'none') {
                 container.style.display = 'block';
-                
                 if (fightStatus !== 'finished' && token && username) {
                     if(form) form.style.display = 'block';
                 } else if (fightStatus !== 'finished') {
@@ -1136,7 +1201,6 @@
                     document.getElementById(`comments-list-${fightId}`).innerHTML = '<p style="text-align: center; color: #ffd700; font-size: 0.9em;">Please login to view and post comments.</p>';
                     return;
                 }
-                
                 await loadComments(fightId);
             } else {
                 container.style.display = 'none';
@@ -1146,11 +1210,9 @@
         async function loadComments(fightId) {
             const list = document.getElementById(`comments-list-${fightId}`);
             list.innerHTML = '<p style="text-align: center; color: #888; font-size: 0.9em;">⏳ Loading comments...</p>';
-            
             try {
                 const response = await fetch(`/api/comments/${fightId}?limit=10`);
                 const data = await response.json();
-                
                 if (data.success && data.comments.length > 0) {
                     document.getElementById(`comment-count-${fightId}`).textContent = `${data.total} Comments`;
                     list.innerHTML = data.comments.map(c => `
@@ -1179,15 +1241,8 @@
             const textarea = document.getElementById(`comment-text-${fightId}`);
             const text = textarea.value.trim();
             const msgDiv = document.getElementById(`comment-message-${fightId}`);
-            
-            if (!text) {
-                showMessageLocal(msgDiv, 'error', '❌ Comment cannot be empty!');
-                return;
-            }
-            if (text.length > 500) {
-                showMessageLocal(msgDiv, 'error', '❌ Comment is too long (max 500 chars)!');
-                return;
-            }
+            if (!text) { showMessageLocal(msgDiv, 'error', '❌ Comment cannot be empty!'); return; }
+            if (text.length > 500) { showMessageLocal(msgDiv, 'error', '❌ Comment is too long (max 500 chars)!'); return; }
 
             try {
                 const response = await fetch('/api/comments', {
@@ -1196,7 +1251,6 @@
                     body: JSON.stringify({ fightId, text })
                 });
                 const data = await response.json();
-                
                 if (data.success) {
                     textarea.value = '';
                     showMessageLocal(msgDiv, 'success', '✅ Comment posted!');
@@ -1212,18 +1266,16 @@
 
         async function deleteComment(fightId, commentId) {
             if (!confirm('Are you sure you want to delete this comment?')) return;
-            
             try {
                 const response = await fetch(`/api/comments/${commentId}`, {
                     method: 'DELETE',
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 const data = await response.json();
-                
                 if (data.success) {
                     await loadComments(fightId);
                 } else {
-                    alert(data.message || 'Failed to delete comment (You can only delete your own comments)');
+                    alert(data.message || 'Failed to delete comment');
                 }
             } catch (error) {
                 console.error('Delete comment error:', error);
@@ -1232,7 +1284,7 @@
         }
 
         function showMessageLocal(element, type, text) {
-            element.textContent = text; // 🔒 Security: textContent prevents XSS
+            element.textContent = text;
             element.className = `message ${type}`;
             element.style.display = 'block';
             setTimeout(() => { element.style.display = 'none'; }, 4000);
@@ -1244,7 +1296,6 @@
                 const ads = await response.json();
                 const container = document.getElementById('ads-container');
                 if (!ads || ads.length === 0) { container.style.display = 'none'; return; }
-                
                 container.innerHTML = '';
                 ads.forEach(ad => {
                     const link = document.createElement('a');
@@ -1252,16 +1303,10 @@
                     link.href = escapeHTML(ad.targetUrl);
                     link.target = '_blank';
                     link.rel = 'noopener noreferrer';
-                    
                     const mediaUrl = ad.mediaUrl || ad.imageUrl;
-                    let mediaElement = '';
-                    
-                    if (ad.type === 'video') {
-                        mediaElement = `<video src="${escapeHTML(mediaUrl)}" autoplay muted loop playsinline></video>`;
-                    } else {
-                        mediaElement = `<img src="${escapeHTML(mediaUrl)}" alt="${escapeHTML(ad.title)}">`;
-                    }
-                    
+                    let mediaElement = ad.type === 'video' 
+                        ? `<video src="${escapeHTML(mediaUrl)}" autoplay muted loop playsinline></video>`
+                        : `<img src="${escapeHTML(mediaUrl)}" alt="${escapeHTML(ad.title)}">`;
                     link.innerHTML = `<span class="ad-label">Ad</span>${mediaElement}`;
                     container.appendChild(link);
                 });
@@ -1270,7 +1315,7 @@
 
         document.addEventListener('DOMContentLoaded', () => {
             initializeUserInterface();
-            loadOrganizations(); 
+            loadOrganizations();
             loadFights();
             loadAds();
         });
