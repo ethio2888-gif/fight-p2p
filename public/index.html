@@ -229,6 +229,62 @@
             flex-shrink: 0 !important;
         }
 
+        /* 🆕 AI Prediction Bar Styles */
+        .ai-prediction-bar {
+            margin: 15px 0;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 215, 0, 0.15);
+        }
+        .ai-prediction-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+        .ai-label { color: #ffd700; }
+        .ai-confidence { font-size: 0.8em; padding: 2px 8px; border-radius: 4px; }
+        .ai-confidence.high { background: rgba(78, 204, 163, 0.2); color: #4ecca3; }
+        .ai-confidence.medium { background: rgba(255, 215, 0, 0.2); color: #ffd700; }
+        .ai-confidence.low { background: rgba(136, 136, 136, 0.2); color: #888; }
+        .ai-bar-container {
+            display: flex;
+            height: 24px;
+            border-radius: 12px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .ai-bar-fighter1 {
+            background: linear-gradient(90deg, #e94560 0%, #c73650 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75em;
+            font-weight: 700;
+            color: white;
+            transition: width 0.5s ease;
+        }
+        .ai-bar-fighter2 {
+            background: linear-gradient(90deg, #ffd700 0%, #ff8c00 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75em;
+            font-weight: 700;
+            color: #0a0a12;
+            transition: width 0.5s ease;
+        }
+        .ai-bar-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 6px;
+            font-size: 0.75em;
+            color: #888;
+        }
+
         .prediction-panel {
             background: rgba(0, 0, 0, 0.4);
             border: 1px solid rgba(255, 215, 0, 0.2);
@@ -366,6 +422,69 @@
         .stat-value.win { color: #4ecca3; }
         .stat-value.loss { color: #e94560; }
         .stat-value.draw { color: #ffd700; }
+        
+        /* 🆕 Advanced Analytics Styles */
+        .advanced-stats { 
+            background: rgba(0,0,0,0.3); 
+            padding: 15px; 
+            border-radius: 12px; 
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 215, 0, 0.1);
+        }
+        .advanced-stats-title {
+            color: #ffd700;
+            font-size: 0.9em;
+            font-weight: 700;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .win-rate-bar {
+            margin-bottom: 12px;
+        }
+        .win-rate-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8em;
+            margin-bottom: 4px;
+        }
+        .win-rate-track {
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .win-rate-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4ecca3 0%, #3fa890 100%);
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        .recent-form {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+        .form-badge {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75em;
+            font-weight: 800;
+        }
+        .form-badge.W { background: rgba(78, 204, 163, 0.2); color: #4ecca3; }
+        .form-badge.L { background: rgba(233, 69, 96, 0.2); color: #e94560; }
+        .form-badge.D { background: rgba(255, 215, 0, 0.2); color: #ffd700; }
+        .streak-info {
+            font-size: 0.85em;
+            color: #ccc;
+        }
+        .streak-info strong { color: #ffd700; }
+        
         .history-list { max-height: 250px; overflow-y: auto; }
         .history-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.9em; }
         .history-item:last-child { border-bottom: none; }
@@ -468,7 +587,7 @@
         </footer>
     </div>
 
-    <!-- 🆕 Fighter Profile Modal -->
+    <!-- 🆕 Fighter Profile Modal with Advanced Analytics -->
     <div id="fighter-modal" class="modal-overlay" onclick="closeFighterProfile(event)">
         <div class="modal-content glass-panel" onclick="event.stopPropagation()">
             <div class="modal-header">
@@ -477,6 +596,9 @@
             </div>
             <div id="modal-fighter-stats" class="fighter-stats">
                 <p style="text-align:center; width:100%; color:#888;">⏳ Loading stats...</p>
+            </div>
+            <div id="modal-advanced-stats" class="advanced-stats" style="display: none;">
+                <!-- Advanced analytics injected here -->
             </div>
             <h3 style="margin: 0 0 10px; color: #ffd700; font-size: 1em; font-weight: 700;">Recent History</h3>
             <div id="modal-fighter-history" class="history-list">
@@ -617,9 +739,9 @@
                 document.getElementById('upcoming-section').style.display = 'block';
                 if (upcomingFights.length > 0) {
                     upcomingContainer.innerHTML = '';
-                    upcomingFights.forEach(fight => {
-                        upcomingContainer.appendChild(createFightCard(fight));
-                    });
+                    for (const fight of upcomingFights) {
+                        upcomingContainer.appendChild(await createFightCard(fight));
+                    }
                 } else {
                     upcomingContainer.innerHTML = '<p style="text-align:center; color:#888; padding:20px;">No upcoming fights at the moment. Check back soon!</p>';
                 }
@@ -628,9 +750,9 @@
                 if (finishedFights.length > 0) {
                     document.getElementById('finished-section').style.display = 'block';
                     finishedContainer.innerHTML = '';
-                    finishedFights.forEach(fight => {
+                    for (const fight of finishedFights) {
                         finishedContainer.appendChild(createFightCard(fight));
-                    });
+                    }
                 } else {
                     document.getElementById('finished-section').style.display = 'none';
                 }
@@ -641,8 +763,8 @@
             }
         }
 
-        // 🆕 New Clean Card Structure with Winner Highlighting & Comments
-        function createFightCard(fight) {
+        // 🆕 New Clean Card Structure with AI Prediction Bar, Winner Highlighting & Comments
+        async function createFightCard(fight) {
             const card = document.createElement('div');
             card.className = 'fight-card glass-panel';
             
@@ -685,6 +807,27 @@
             const clickAction = fight.status !== 'finished' ? `onclick="openPrediction('${fight._id}', 'red', '${escapeHTML(fight.fighter1.name)}')"` : '';
             const clickAction2 = fight.status !== 'finished' ? `onclick="openPrediction('${fight._id}', 'blue', '${escapeHTML(fight.fighter2.name)}')"` : '';
 
+            // 🆕 AI Prediction Bar (for upcoming fights only)
+            let aiPredictionHtml = '';
+            if (fight.status === 'upcoming' || fight.status === 'live') {
+                aiPredictionHtml = `
+                    <div class="ai-prediction-bar" id="ai-bar-${fight._id}">
+                        <div class="ai-prediction-header">
+                            <span class="ai-label">🤖 AI Prediction</span>
+                            <span class="ai-confidence" id="ai-confidence-${fight._id}">⏳ Loading...</span>
+                        </div>
+                        <div class="ai-bar-container">
+                            <div class="ai-bar-fighter1" id="ai-bar-f1-${fight._id}" style="width: 50%">50%</div>
+                            <div class="ai-bar-fighter2" id="ai-bar-f2-${fight._id}" style="width: 50%">50%</div>
+                        </div>
+                        <div class="ai-bar-labels">
+                            <span>${escapeHTML(fight.fighter1.name)}</span>
+                            <span>${escapeHTML(fight.fighter2.name)}</span>
+                        </div>
+                    </div>
+                `;
+            }
+
             card.innerHTML = `
                 <div class="fight-header">
                     <span class="${statusClass}">${statusText}</span>
@@ -705,6 +848,8 @@
                         ${hintHtml}
                     </div>
                 </div>
+                
+                ${aiPredictionHtml}
                 
                 ${fight.status !== 'finished' ? `
                 <div id="prediction-panel-${fight._id}" class="prediction-panel" style="display: none;">
@@ -747,21 +892,64 @@
                     </div>
                 </div>
             `;
+
+            // 🆕 Load AI Prediction for upcoming fights
+            if (fight.status === 'upcoming' || fight.status === 'live') {
+                loadAIPrediction(fight._id, fight.fighter1.name, fight.fighter2.name);
+            }
+
             return card;
         }
 
-        // 🆕 Fighter Profile Modal Functions
+        // 🆕 Load AI Prediction from Backend
+        async function loadAIPrediction(fightId, fighter1Name, fighter2Name) {
+            try {
+                const response = await fetch(`/api/fights/fight-prediction?fighter1=${encodeURIComponent(fighter1Name)}&fighter2=${encodeURIComponent(fighter2Name)}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const { prediction } = data.data;
+                    const bar1 = document.getElementById(`ai-bar-f1-${fightId}`);
+                    const bar2 = document.getElementById(`ai-bar-f2-${fightId}`);
+                    const confidenceEl = document.getElementById(`ai-confidence-${fightId}`);
+                    
+                    if (bar1 && bar2) {
+                        bar1.style.width = `${prediction.fighter1Prediction}%`;
+                        bar1.textContent = `${prediction.fighter1Prediction}%`;
+                        bar2.style.width = `${prediction.fighter2Prediction}%`;
+                        bar2.textContent = `${prediction.fighter2Prediction}%`;
+                    }
+                    
+                    if (confidenceEl) {
+                        const confidenceText = prediction.confidence === 'high' ? '🔥 High' : prediction.confidence === 'medium' ? '⚡ Medium' : '💨 Low';
+                        confidenceEl.textContent = confidenceText;
+                        confidenceEl.className = `ai-confidence ${prediction.confidence}`;
+                    }
+                }
+            } catch (error) {
+                console.error('AI prediction error:', error);
+                const confidenceEl = document.getElementById(`ai-confidence-${fightId}`);
+                if (confidenceEl) {
+                    confidenceEl.textContent = '⚠️ N/A';
+                    confidenceEl.className = 'ai-confidence low';
+                }
+            }
+        }
+
+        // 🆕 Fighter Profile Modal Functions with Advanced Analytics
         async function openFighterProfile(fighterName, event) {
             if (event) event.stopPropagation(); 
             
             const modal = document.getElementById('fighter-modal');
             const nameEl = document.getElementById('modal-fighter-name');
             const statsEl = document.getElementById('modal-fighter-stats');
+            const advancedStatsEl = document.getElementById('modal-advanced-stats');
             const historyEl = document.getElementById('modal-fighter-history');
             
             modal.style.display = 'flex';
             nameEl.textContent = fighterName;
             statsEl.innerHTML = '<p style="text-align:center; width:100%; color:#888;">⏳ Loading stats...</p>';
+            advancedStatsEl.style.display = 'none';
             historyEl.innerHTML = '';
 
             try {
@@ -770,6 +958,8 @@
                 
                 if (data.success) {
                     const { stats, history } = data.data;
+                    
+                    // Basic stats
                     statsEl.innerHTML = `
                         <div class="stat-box"><div class="stat-value win">${stats.wins}</div><div class="stat-label">Wins</div></div>
                         <div class="stat-box"><div class="stat-value loss">${stats.losses}</div><div class="stat-label">Losses</div></div>
@@ -777,6 +967,42 @@
                         <div class="stat-box"><div class="stat-value">${stats.total}</div><div class="stat-label">Total</div></div>
                     `;
                     
+                    // 🆕 Advanced Analytics
+                    if (stats.total > 0) {
+                        advancedStatsEl.style.display = 'block';
+                        
+                        // Recent Form HTML
+                        const recentFormHtml = stats.recentForm && stats.recentForm.length > 0 
+                            ? `<div style="margin-bottom: 12px;">
+                                 <div style="font-size: 0.8em; color: #888; margin-bottom: 6px;">Recent Form (Last 5)</div>
+                                 <div class="recent-form">
+                                    ${stats.recentForm.map(r => `<div class="form-badge ${r}">${r}</div>`).join('')}
+                                 </div>
+                               </div>`
+                            : '';
+                        
+                        // Streak Info HTML
+                        const streakHtml = stats.currentStreak > 0 
+                            ? `<div class="streak-info">🔥 Current Streak: <strong>${stats.currentStreak} ${stats.streakType === 'win' ? 'Wins' : stats.streakType === 'loss' ? 'Losses' : 'Draws'}</strong></div>`
+                            : '';
+                        
+                        advancedStatsEl.innerHTML = `
+                            <div class="advanced-stats-title">📊 Advanced Analytics</div>
+                            <div class="win-rate-bar">
+                                <div class="win-rate-label">
+                                    <span>Win Rate</span>
+                                    <span style="color: #4ecca3; font-weight: 700;">${stats.winRate}%</span>
+                                </div>
+                                <div class="win-rate-track">
+                                    <div class="win-rate-fill" style="width: ${stats.winRate}%"></div>
+                                </div>
+                            </div>
+                            ${recentFormHtml}
+                            ${streakHtml}
+                        `;
+                    }
+                    
+                    // History
                     if (history.length === 0) {
                         historyEl.innerHTML = '<p style="text-align:center; color:#888; padding: 20px;">No past fights recorded yet.</p>';
                     } else {
