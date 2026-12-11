@@ -29,6 +29,132 @@ const validateFightInput = (data) => {
   return errors;
 };
 
+// 🆕 SMART ALGORITHM: Calculate fighter analytics (Win Rate, Recent Form, Streak)
+function calculateFighterAnalytics(fighterName, fights) {
+  let wins = 0;
+  let losses = 0;
+  let draws = 0;
+  const recentForm = []; // Last 5 fights: ['W', 'W', 'L', 'W', 'D']
+  let currentStreak = 0;
+  let streakType = 'none'; // 'win', 'loss', 'draw'
+  let firstResultProcessed = false;
+
+  fights.forEach((fight, index) => {
+    const isFighter1 = fight.fighter1.name === fighterName;
+    
+    let result = 'D';
+    if (fight.winner === 'draw') {
+      draws++;
+      result = 'D';
+    } else if ((fight.winner === 'red' && isFighter1) || (fight.winner === 'blue' && !isFighter1)) {
+      wins++;
+      result = 'W';
+    } else {
+      losses++;
+      result = 'L';
+    }
+
+    // Track recent form (last 5)
+    if (index < 5) {
+      recentForm.push(result);
+    }
+
+    // Calculate current streak (consecutive same results from most recent)
+    if (!firstResultProcessed) {
+      streakType = result === 'W' ? 'win' : result === 'L' ? 'loss' : 'draw';
+      firstResultProcessed = true;
+    }
+    if (result === (streakType === 'win' ? 'W' : streakType === 'loss' ? 'L' : 'D')) {
+      currentStreak++;
+    } else {
+      // Streak broken - but we continue checking from the start
+    }
+  });
+
+  // Recalculate streak properly from the beginning (most recent first)
+  currentStreak = 0;
+  streakType = 'none';
+  for (let i = 0; i < fights.length; i++) {
+    const fight = fights[i];
+    const isFighter1 = fight.fighter1.name === fighterName;
+    let result = 'D';
+    if (fight.winner === 'draw') result = 'D';
+    else if ((fight.winner === 'red' && isFighter1) || (fight.winner === 'blue' && !isFighter1)) result = 'W';
+    else result = 'L';
+
+    if (i === 0) {
+      streakType = result === 'W' ? 'win' : result === 'L' ? 'loss' : 'draw';
+      currentStreak = 1;
+    } else if (result === (streakType === 'win' ? 'W' : streakType === 'loss' ? 'L' : 'D')) {
+      currentStreak++;
+    } else {
+      break;
+    }
+  }
+
+  const total = fights.length;
+  const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
+  const lossRate = total > 0 ? Math.round((losses / total) * 100) : 0;
+  const drawRate = total > 0 ? Math.round((draws / total) * 100) : 0;
+
+  return {
+    total,
+    wins,
+    losses,
+    draws,
+    winRate,
+    lossRate,
+    drawRate,
+    recentForm: recentForm.reverse(), // Most recent first
+    currentStreak,
+    streakType
+  };
+}
+
+// 🆕 SMART ALGORITHM: AI Prediction between two fighters
+function calculateAIPrediction(analytics1, analytics2) {
+  // Base scores from win rates
+  let score1 = analytics1.winRate;
+  let score2 = analytics2.winRate;
+
+  // Recent form bonus (last 5 fights)
+  const recentFormBonus = (form) => {
+    let bonus = 0;
+    form.forEach((result, index) => {
+      const weight = 5 - index; // More recent = higher weight
+      if (result === 'W') bonus += weight * 3;
+      else if (result === 'L') bonus -= weight * 3;
+    });
+    return bonus;
+  };
+
+  score1 += recentFormBonus(analytics1.recentForm);
+  score2 += recentFormBonus(analytics2.recentForm);
+
+  // Streak bonus
+  if (analytics1.streakType === 'win' && analytics1.currentStreak >= 3) {
+    score1 += 10;
+  }
+  if (analytics2.streakType === 'win' && analytics2.currentStreak >= 3) {
+    score2 += 10;
+  }
+
+  // Ensure minimum score of 10%
+  score1 = Math.max(score1, 10);
+  score2 = Math.max(score2, 10);
+
+  // Normalize to 100%
+  const total = score1 + score2;
+  const prediction1 = Math.round((score1 / total) * 100);
+  const prediction2 = 100 - prediction1;
+
+  return {
+    fighter1Prediction: prediction1,
+    fighter2Prediction: prediction2,
+    confidence: Math.abs(prediction1 - prediction2) > 20 ? 'high' : Math.abs(prediction1 - prediction2) > 10 ? 'medium' : 'low'
+  };
+}
+
 // 1. PUBLIC: ሁሉንም ፋይቶች ማግኘት (ለፊት-ኤንድ ማሳያ)
 router.get('/', async (req, res) => {
   try {
@@ -45,7 +171,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// 🆕 2. PUBLIC: Get Fighter History and Stats (Auto-calculated from past fights)
+// 🆕 2. PUBLIC: Get Fighter History and Advanced Analytics
 router.get('/fighter-history', async (req, res) => {
   try {
     const { name } = req.query;
@@ -64,34 +190,18 @@ router.get('/fighter-history', async (req, res) => {
       ]
     }).sort({ date: -1 }).limit(20); 
 
-    let wins = 0;
-    let losses = 0;
-    let draws = 0;
-    const history = [];
+    // 🆕 Calculate advanced analytics using Smart Algorithm
+    const analytics = calculateFighterAnalytics(fighterName, fights);
 
-    fights.forEach(fight => {
+    const history = fights.map(fight => {
       const isFighter1 = fight.fighter1.name === fighterName;
-      const opponent = isFighter1 ? fight.fighter2.name : fight.fighter1.name;
-      const opponentRecord = isFighter1 ? fight.fighter2.record : fight.fighter1.record;
-      
-      let result = 'Draw';
-      if (fight.winner === 'draw') {
-        draws++;
-        result = 'Draw';
-      } else if ((fight.winner === 'red' && isFighter1) || (fight.winner === 'blue' && !isFighter1)) {
-        wins++;
-        result = 'Win';
-      } else {
-        losses++;
-        result = 'Loss';
-      }
-
-      history.push({
+      return {
         date: fight.date,
-        opponent: opponent,
-        opponentRecord: opponentRecord,
-        result: result
-      });
+        opponent: isFighter1 ? fight.fighter2.name : fight.fighter1.name,
+        opponentRecord: isFighter1 ? fight.fighter2.record : fight.fighter1.record,
+        result: fight.winner === 'draw' ? 'Draw' : 
+                ((fight.winner === 'red' && isFighter1) || (fight.winner === 'blue' && !isFighter1)) ? 'Win' : 'Loss'
+      };
     });
 
     const upcomingFights = await Fight.find({
@@ -107,10 +217,16 @@ router.get('/fighter-history', async (req, res) => {
       data: {
         name: fighterName,
         stats: {
-          total: fights.length,
-          wins,
-          losses,
-          draws
+          total: analytics.total,
+          wins: analytics.wins,
+          losses: analytics.losses,
+          draws: analytics.draws,
+          winRate: analytics.winRate,
+          lossRate: analytics.lossRate,
+          drawRate: analytics.drawRate,
+          recentForm: analytics.recentForm,
+          currentStreak: analytics.currentStreak,
+          streakType: analytics.streakType
         },
         history,
         nextFight: upcomingFights.length > 0 ? upcomingFights[0] : null
@@ -122,7 +238,97 @@ router.get('/fighter-history', async (req, res) => {
   }
 });
 
-// 3. ADMIN ONLY: አዲስ ፋይት መጨመር
+// 🆕 3. PUBLIC: AI Prediction between two fighters
+router.get('/fight-prediction', async (req, res) => {
+  try {
+    const { fighter1, fighter2 } = req.query;
+    
+    // 🔒 SECURITY FIRST: Input validation
+    if (!fighter1 || !fighter2 || typeof fighter1 !== 'string' || typeof fighter2 !== 'string') {
+      return res.status(400).json({ success: false, message: 'የሁለቱም ፋይተሮች ስም ያስፈልጋል' });
+    }
+
+    const fighter1Name = fighter1.trim();
+    const fighter2Name = fighter2.trim();
+
+    if (fighter1Name.length > 50 || fighter2Name.length > 50) {
+      return res.status(400).json({ success: false, message: 'ስም በጣም ረጅም ነው' });
+    }
+
+    // 🚀 HIGH TRAFFIC: Limit to last 20 fights per fighter
+    const fights1 = await Fight.find({
+      status: 'finished',
+      $or: [
+        { 'fighter1.name': fighter1Name },
+        { 'fighter2.name': fighter1Name }
+      ]
+    }).sort({ date: -1 }).limit(20);
+
+    const fights2 = await Fight.find({
+      status: 'finished',
+      $or: [
+        { 'fighter1.name': fighter2Name },
+        { 'fighter2.name': fighter2Name }
+      ]
+    }).sort({ date: -1 }).limit(20);
+
+    const analytics1 = calculateFighterAnalytics(fighter1Name, fights1);
+    const analytics2 = calculateFighterAnalytics(fighter2Name, fights2);
+
+    // 🆕 AI Prediction using Smart Algorithm
+    const prediction = calculateAIPrediction(analytics1, analytics2);
+
+    // 🆕 Head-to-head record
+    const headToHead = await Fight.find({
+      status: 'finished',
+      $or: [
+        { 'fighter1.name': fighter1Name, 'fighter2.name': fighter2Name },
+        { 'fighter1.name': fighter2Name, 'fighter2.name': fighter1Name }
+      ]
+    }).sort({ date: -1 }).limit(5);
+
+    let h2hWins1 = 0;
+    let h2hWins2 = 0;
+    let h2hDraws = 0;
+
+    headToHead.forEach(fight => {
+      const fighter1IsRed = fight.fighter1.name === fighter1Name;
+      if (fight.winner === 'draw') {
+        h2hDraws++;
+      } else if ((fight.winner === 'red' && fighter1IsRed) || (fight.winner === 'blue' && !fighter1IsRed)) {
+        h2hWins1++;
+      } else {
+        h2hWins2++;
+      }
+    });
+
+    res.json({
+      success: true,
+      data: {
+        fighter1: {
+          name: fighter1Name,
+          analytics: analytics1
+        },
+        fighter2: {
+          name: fighter2Name,
+          analytics: analytics2
+        },
+        prediction,
+        headToHead: {
+          total: headToHead.length,
+          fighter1Wins: h2hWins1,
+          fighter2Wins: h2hWins2,
+          draws: h2hDraws
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Fight prediction error:', error);
+    res.status(500).json({ success: false, message: 'የሰርቨር ስህተት' });
+  }
+});
+
+// 4. ADMIN ONLY: አዲስ ፋይት መጨመር
 router.post('/', requireAdmin, async (req, res) => {
   try {
     const { fighter1, fighter2, date, status, organization } = req.body;
@@ -151,7 +357,7 @@ router.post('/', requireAdmin, async (req, res) => {
   }
 });
 
-// 4. ADMIN ONLY: ፋይት ማስተካከል (Update)
+// 5. ADMIN ONLY: ፋይት ማስተካከል (Update)
 router.put('/:id', requireAdmin, async (req, res) => {
   try {
     const { fighter1, fighter2, date, status, winner, organization } = req.body;
@@ -181,7 +387,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// 5. ADMIN ONLY: ፋይት መሰረዝ (Delete)
+// 6. ADMIN ONLY: ፋይት መሰረዝ (Delete)
 router.delete('/:id', requireAdmin, async (req, res) => {
   try {
     const activeBetsCount = await Bet.countDocuments({ 
@@ -205,7 +411,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// 6. ADMIN ONLY: አሸናፊ መምረጥ፣ ክፍያ ማከፋፈል፣ ክፍት ግምቶችን መመለስ እና ፋይቱን ማስተካከል (አይሰረዝም!)
+// 7. ADMIN ONLY: አሸናፊ መምረጥ፣ ክፍያ ማከፋፈል፣ ክፍት ግምቶችን መመለስ እና ፋይቱን ማስተካከል (አይሰረዝም!)
 router.post('/:id/declare-winner', requireAdmin, async (req, res) => {
   try {
     const { winner, winnerName } = req.body;
