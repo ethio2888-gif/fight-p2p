@@ -5,6 +5,46 @@ const Bet = require('../models/Bet');
 const User = require('../models/User');
 const { requireAdmin } = require('../middleware/adminMiddleware');
 
+// 🆕 Google Gemini AI Integration
+const { GoogleGenerativeAI } = require('@google/generative-ai');
+
+// 🔒 SECURITY FIRST: API Key from environment variables (never hardcode!)
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+let genAI = null;
+let geminiModel = null;
+
+if (GEMINI_API_KEY) {
+  try {
+    genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
+    geminiModel = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' }); // 🚀 Fast & Free tier
+    console.log('✅ Google Gemini AI initialized successfully');
+  } catch (error) {
+    console.error('❌ Google Gemini AI initialization failed:', error.message);
+  }
+} else {
+  console.warn('⚠️ GEMINI_API_KEY not found. AI features will use Smart Algorithm fallback.');
+}
+
+// 🚀 HIGH TRAFFIC: Rate Limiting Cache (In-memory, resets on server restart)
+const aiRequestCache = new Map();
+const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
+const MAX_REQUESTS_PER_WINDOW = 10; // 10 requests per minute (Free tier limit)
+
+function checkRateLimit(clientId) {
+  const now = Date.now();
+  const clientData = aiRequestCache.get(clientId) || { count: 0, resetTime: now + RATE_LIMIT_WINDOW };
+  
+  if (now > clientData.resetTime) {
+    clientData.count = 0;
+    clientData.resetTime = now + RATE_LIMIT_WINDOW;
+  }
+  
+  clientData.count++;
+  aiRequestCache.set(clientId, clientData);
+  
+  return clientData.count <= MAX_REQUESTS_PER_WINDOW;
+}
+
 // 🔒 SECURITY FIRST: የግቤት መረጃ ማረጋገጫ እና ማጽዳት (Input Validation & Sanitization)
 const validateFightInput = (data) => {
   const errors = [];
@@ -34,10 +74,9 @@ function calculateFighterAnalytics(fighterName, fights) {
   let wins = 0;
   let losses = 0;
   let draws = 0;
-  const recentForm = []; // Last 5 fights: ['W', 'W', 'L', 'W', 'D']
+  const recentForm = [];
   let currentStreak = 0;
-  let streakType = 'none'; // 'win', 'loss', 'draw'
-  let firstResultProcessed = false;
+  let streakType = 'none';
 
   fights.forEach((fight, index) => {
     const isFighter1 = fight.fighter1.name === fighterName;
@@ -54,20 +93,8 @@ function calculateFighterAnalytics(fighterName, fights) {
       result = 'L';
     }
 
-    // Track recent form (last 5)
     if (index < 5) {
       recentForm.push(result);
-    }
-
-    // Calculate current streak (consecutive same results from most recent)
-    if (!firstResultProcessed) {
-      streakType = result === 'W' ? 'win' : result === 'L' ? 'loss' : 'draw';
-      firstResultProcessed = true;
-    }
-    if (result === (streakType === 'win' ? 'W' : streakType === 'loss' ? 'L' : 'D')) {
-      currentStreak++;
-    } else {
-      // Streak broken - but we continue checking from the start
     }
   });
 
@@ -105,23 +132,21 @@ function calculateFighterAnalytics(fighterName, fights) {
     winRate,
     lossRate,
     drawRate,
-    recentForm: recentForm.reverse(), // Most recent first
+    recentForm: recentForm.reverse(),
     currentStreak,
     streakType
   };
 }
 
-// 🆕 SMART ALGORITHM: AI Prediction between two fighters
+// 🆕 SMART ALGORITHM: AI Prediction between two fighters (Fallback)
 function calculateAIPrediction(analytics1, analytics2) {
-  // Base scores from win rates
   let score1 = analytics1.winRate;
   let score2 = analytics2.winRate;
 
-  // Recent form bonus (last 5 fights)
   const recentFormBonus = (form) => {
     let bonus = 0;
     form.forEach((result, index) => {
-      const weight = 5 - index; // More recent = higher weight
+      const weight = 5 - index;
       if (result === 'W') bonus += weight * 3;
       else if (result === 'L') bonus -= weight * 3;
     });
@@ -131,7 +156,6 @@ function calculateAIPrediction(analytics1, analytics2) {
   score1 += recentFormBonus(analytics1.recentForm);
   score2 += recentFormBonus(analytics2.recentForm);
 
-  // Streak bonus
   if (analytics1.streakType === 'win' && analytics1.currentStreak >= 3) {
     score1 += 10;
   }
@@ -139,11 +163,9 @@ function calculateAIPrediction(analytics1, analytics2) {
     score2 += 10;
   }
 
-  // Ensure minimum score of 10%
   score1 = Math.max(score1, 10);
   score2 = Math.max(score2, 10);
 
-  // Normalize to 100%
   const total = score1 + score2;
   const prediction1 = Math.round((score1 / total) * 100);
   const prediction2 = 100 - prediction1;
@@ -155,13 +177,72 @@ function calculateAIPrediction(analytics1, analytics2) {
   };
 }
 
+// 🆕 GOOGLE GEMINI AI: Generate deep analysis
+async function generateGeminiAnalysis(fighter1Name, fighter1Analytics, fighter2Name, fighter2Analytics, headToHead) {
+  // 🔒 SECURITY FIRST: Check if AI is available
+  if (!geminiModel) {
+    return null; // Fallback to Smart Algorithm
+  }
+
+  // 🚀 HIGH TRAFFIC: Rate limiting
+  const clientId = 'global'; // For simplicity, use global rate limit
+  if (!checkRateLimit(clientId)) {
+    return null; // Rate limit exceeded, fallback to Smart Algorithm
+  }
+
+  try {
+    const prompt = `You are a professional boxing analyst. Analyze this upcoming fight:
+
+**Fighter 1: ${fighter1Name}**
+- Record: ${fighter1Analytics.wins}W-${fighter1Analytics.losses}L-${fighter1Analytics.draws}D
+- Win Rate: ${fighter1Analytics.winRate}%
+- Recent Form (last 5): ${fighter1Analytics.recentForm.join(', ')}
+- Current Streak: ${fighter1Analytics.currentStreak} ${fighter1Analytics.streakType}
+
+**Fighter 2: ${fighter2Name}**
+- Record: ${fighter2Analytics.wins}W-${fighter2Analytics.losses}L-${fighter2Analytics.draws}D
+- Win Rate: ${fighter2Analytics.winRate}%
+- Recent Form (last 5): ${fighter2Analytics.recentForm.join(', ')}
+- Current Streak: ${fighter2Analytics.currentStreak} ${fighter2Analytics.streakType}
+
+**Head-to-Head Record:**
+- ${fighter1Name} wins: ${headToHead.fighter1Wins}
+- ${fighter2Name} wins: ${headToHead.fighter2Wins}
+- Draws: ${headToHead.draws}
+
+Provide a concise analysis in this exact format (max 150 words):
+
+📊 **AI Analysis:**
+[Brief analysis of both fighters' strengths and weaknesses]
+
+🔑 **Key Factors:**
+✅ [Factor 1]
+✅ [Factor 2]
+⚠️ [Factor 3]
+
+🎯 **Prediction:** [Fighter Name] - [HIGH/MEDIUM/LOW] CONFIDENCE
+
+💡 **Betting Tip:** [Brief recommendation]
+
+Keep it concise, professional, and data-driven. Do not add any extra text.`;
+
+    const result = await geminiModel.generateContent(prompt);
+    const response = await result.response;
+    const text = response.text();
+    
+    return text.trim();
+  } catch (error) {
+    console.error('Google Gemini AI error:', error.message);
+    return null; // Fallback to Smart Algorithm
+  }
+}
+
 // 1. PUBLIC: ሁሉንም ፋይቶች ማግኘት (ለፊት-ኤንድ ማሳያ)
 router.get('/', async (req, res) => {
   try {
-    // 🚀 HIGH TRAFFIC: Limit results & 🆕 Populate organization name
     const fights = await Fight.find()
       .populate('organization', 'name') 
-      .sort({ date: 1 }) // ቀጣይ ፋይቶች መጀመሪያ፣ የተጠናቀቁት መጨረሻ ላይ
+      .sort({ date: 1 })
       .limit(100) 
       .select('-bets');
     
@@ -181,7 +262,6 @@ router.get('/fighter-history', async (req, res) => {
 
     const fighterName = name.trim();
 
-    // 🚀 HIGH TRAFFIC: Find finished fights involving this fighter, sorted by newest first
     const fights = await Fight.find({
       status: 'finished',
       $or: [
@@ -190,7 +270,6 @@ router.get('/fighter-history', async (req, res) => {
       ]
     }).sort({ date: -1 }).limit(20); 
 
-    // 🆕 Calculate advanced analytics using Smart Algorithm
     const analytics = calculateFighterAnalytics(fighterName, fights);
 
     const history = fights.map(fight => {
@@ -238,12 +317,11 @@ router.get('/fighter-history', async (req, res) => {
   }
 });
 
-// 🆕 3. PUBLIC: AI Prediction between two fighters
+// 🆕 3. PUBLIC: AI Prediction between two fighters (Google Gemini + Smart Algorithm Fallback)
 router.get('/fight-prediction', async (req, res) => {
   try {
     const { fighter1, fighter2 } = req.query;
     
-    // 🔒 SECURITY FIRST: Input validation
     if (!fighter1 || !fighter2 || typeof fighter1 !== 'string' || typeof fighter2 !== 'string') {
       return res.status(400).json({ success: false, message: 'የሁለቱም ፋይተሮች ስም ያስፈልጋል' });
     }
@@ -255,7 +333,6 @@ router.get('/fight-prediction', async (req, res) => {
       return res.status(400).json({ success: false, message: 'ስም በጣም ረጅም ነው' });
     }
 
-    // 🚀 HIGH TRAFFIC: Limit to last 20 fights per fighter
     const fights1 = await Fight.find({
       status: 'finished',
       $or: [
@@ -275,8 +352,8 @@ router.get('/fight-prediction', async (req, res) => {
     const analytics1 = calculateFighterAnalytics(fighter1Name, fights1);
     const analytics2 = calculateFighterAnalytics(fighter2Name, fights2);
 
-    // 🆕 AI Prediction using Smart Algorithm
-    const prediction = calculateAIPrediction(analytics1, analytics2);
+    // 🆕 Smart Algorithm Prediction (Always runs as baseline)
+    const smartPrediction = calculateAIPrediction(analytics1, analytics2);
 
     // 🆕 Head-to-head record
     const headToHead = await Fight.find({
@@ -302,6 +379,29 @@ router.get('/fight-prediction', async (req, res) => {
       }
     });
 
+    const headToHeadData = {
+      total: headToHead.length,
+      fighter1Wins: h2hWins1,
+      fighter2Wins: h2hWins2,
+      draws: h2hDraws
+    };
+
+    // 🆕 Try Google Gemini AI Analysis
+    let geminiAnalysis = null;
+    let aiSource = 'smart-algorithm';
+    
+    if (geminiModel) {
+      geminiAnalysis = await generateGeminiAnalysis(
+        fighter1Name, analytics1, 
+        fighter2Name, analytics2, 
+        headToHeadData
+      );
+      
+      if (geminiAnalysis) {
+        aiSource = 'google-gemini';
+      }
+    }
+
     res.json({
       success: true,
       data: {
@@ -313,13 +413,10 @@ router.get('/fight-prediction', async (req, res) => {
           name: fighter2Name,
           analytics: analytics2
         },
-        prediction,
-        headToHead: {
-          total: headToHead.length,
-          fighter1Wins: h2hWins1,
-          fighter2Wins: h2hWins2,
-          draws: h2hDraws
-        }
+        prediction: smartPrediction,
+        headToHead: headToHeadData,
+        aiAnalysis: geminiAnalysis, // 🆕 AI Analysis (null if unavailable)
+        aiSource: aiSource // 🆕 Track which AI was used
       }
     });
   } catch (error) {
@@ -411,7 +508,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// 7. ADMIN ONLY: አሸናፊ መምረጥ፣ ክፍያ ማከፋፈል፣ ክፍት ግምቶችን መመለስ እና ፋይቱን ማስተካከል (አይሰረዝም!)
+// 7. ADMIN ONLY: አሸናፊ መምረጥ
 router.post('/:id/declare-winner', requireAdmin, async (req, res) => {
   try {
     const { winner, winnerName } = req.body;
@@ -428,7 +525,6 @@ router.post('/:id/declare-winner', requireAdmin, async (req, res) => {
       });
     }
 
-    // ✅ 1. Find and settle all MATCHED bets for this fight
     const matchedBets = await Bet.find({ event: fightId, status: 'matched' });
     let settledCount = 0;
     
@@ -441,7 +537,6 @@ router.post('/:id/declare-winner', requireAdmin, async (req, res) => {
       }
     }
 
-    // ✅ 2. CRITICAL FIX: Find and REFUND all OPEN bets for this fight
     const openBets = await Bet.find({ event: fightId, status: 'open' });
     let refundedCount = 0;
 
@@ -455,10 +550,9 @@ router.post('/:id/declare-winner', requireAdmin, async (req, res) => {
       }
     }
 
-    // ✅ 3. UPDATE FIGHT STATUS INSTEAD OF DELETING (ለ24 ሰዓት ኮሜንት እንዲኖር)
     fight.status = 'finished';
     fight.winner = winner;
-    fight.finishedAt = new Date(); // 🆕 የተጠናቀቀበትን ሰዓት ያስቀምጣል
+    fight.finishedAt = new Date();
     
     await fight.save();
 
