@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Fight P2P - Premium Boxing Match Predictions</title>
     <meta name="description" content="Fight P2P is a premium peer-to-peer boxing match prediction platform using virtual points. No real money involved.">
+    <meta name="theme-color" content="#ffd700">
+    <link rel="manifest" href="/manifest.json">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
     
     <!-- 🟢 ADSTERRA PLACEHOLDER: Paste your Adsterra Pop-under or Direct Link script here -->
@@ -655,8 +657,8 @@
         const username = localStorage.getItem('username');
         const isVerified = localStorage.getItem('isVerified') === 'true';
         let selectedOrgId = null;
-        let currentFighterStats = null; // 🆕 Store stats for voice
-        let isSpeaking = false; // 🆕 Track voice state
+        let currentFighterStats = null;
+        let isSpeaking = false;
 
         // 🔒 SECURITY FIRST: Prevent XSS by escaping HTML characters
         function escapeHTML(str) {
@@ -948,19 +950,16 @@
         }
 
         function speakFighterStats() {
-            // 🔒 SECURITY FIRST: Check if browser supports SpeechSynthesis
             if (!('speechSynthesis' in window)) {
                 alert('Your browser does not support voice features.');
                 return;
             }
 
-            // Stop any ongoing speech
             window.speechSynthesis.cancel();
 
             const stats = currentFighterStats;
             const fighterName = document.getElementById('modal-fighter-name').textContent;
             
-            // 🆕 Build speech text
             let speechText = `${fighterName} has ${stats.wins} wins, ${stats.losses} losses, and ${stats.draws} draws. `;
             speechText += `Win rate is ${stats.winRate} percent. `;
             
@@ -974,12 +973,11 @@
                 speechText += `Current streak: ${stats.currentStreak} ${streakText}.`;
             }
 
-            // 🚀 HIGH TRAFFIC: Use browser's built-in TTS (No server load)
             const utterance = new SpeechSynthesisUtterance(speechText);
-            utterance.lang = 'en-US'; // English (Amharic not widely supported)
-            utterance.rate = 1.0; // Normal speed
-            utterance.pitch = 1.0; // Normal pitch
-            utterance.volume = 1.0; // Full volume
+            utterance.lang = 'en-US';
+            utterance.rate = 1.0;
+            utterance.pitch = 1.0;
+            utterance.volume = 1.0;
 
             utterance.onstart = () => {
                 isSpeaking = true;
@@ -1031,7 +1029,6 @@
         async function openFighterProfile(fighterName, event) {
             if (event) event.stopPropagation();
             
-            // 🆕 Stop any ongoing speech when opening new profile
             stopSpeaking();
             
             const modal = document.getElementById('fighter-modal');
@@ -1045,7 +1042,7 @@
             statsEl.innerHTML = '<p style="text-align:center; width:100%; color:#888;">⏳ Loading stats...</p>';
             advancedStatsEl.style.display = 'none';
             historyEl.innerHTML = '';
-            currentFighterStats = null; // 🆕 Reset stats
+            currentFighterStats = null;
 
             try {
                 const response = await fetch(`/api/fights/fighter-history?name=${encodeURIComponent(fighterName)}`);
@@ -1053,7 +1050,7 @@
                 
                 if (data.success) {
                     const { stats, history } = data.data;
-                    currentFighterStats = stats; // 🆕 Store for voice
+                    currentFighterStats = stats;
                     
                     statsEl.innerHTML = `
                         <div class="stat-box"><div class="stat-value win">${stats.wins}</div><div class="stat-label">Wins</div></div>
@@ -1115,7 +1112,7 @@
 
         function closeFighterProfile(event) {
             if (event && event.target !== event.currentTarget && !event.target.classList.contains('close-modal')) return;
-            stopSpeaking(); // 🆕 Stop voice when closing modal
+            stopSpeaking();
             document.getElementById('fighter-modal').style.display = 'none';
         }
 
@@ -1319,6 +1316,17 @@
             loadFights();
             loadAds();
         });
+    </script>
+
+    <!-- 🆕 PWA Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/service-worker.js')
+                    .then(reg => console.log('✅ Service Worker registered successfully'))
+                    .catch(err => console.log('❌ Service Worker registration failed:', err));
+            });
+        }
     </script>
 </body>
 </html>
