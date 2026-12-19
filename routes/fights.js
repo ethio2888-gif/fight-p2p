@@ -127,7 +127,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// 5. ADMIN ONLY: አሸናፊ መምረጥ
+// 5. ADMIN ONLY: አሸናፊ መምረጥ (ከዚያ ጨዋታው በራሱ ይሰረዛል)
 router.post('/:id/declare-winner', requireAdmin, async (req, res) => {
   try {
     const { winner, winnerName } = req.body;
@@ -175,8 +175,11 @@ router.post('/:id/declare-winner', requireAdmin, async (req, res) => {
     
     await fight.save();
 
+    // 🆕 AUTO-DELETE: አሸናፊ ከተመረጠ በኋላ ጨዋታው በራሱ ይሰረዛል
+    await Fight.findByIdAndDelete(fightId);
+
     res.json({ 
-      message: `አሸናፊው ${winnerName} ተመርጧል። ${settledCount} የተጣመሩ ግምቶች ተከፍለዋል፣ እና ${refundedCount} ያልተጣመሩ ግምቶች ተመልሰዋል። ፋይቱ ወደ "Recently Finished" ተዛውሯል።`,
+      message: `አሸናፊው ${winnerName} ተመርጧል። ${settledCount} የተጣመሩ ግምቶች ተከፍለዋል፣ እና ${refundedCount} ያልተጣመሩ ግምቶች ተመልሰዋል። ፋይቱ በራሱ ተሰርዟል።`,
       settledCount,
       refundedCount
     });
