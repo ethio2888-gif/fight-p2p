@@ -13,7 +13,7 @@ const isValidUrl = (string) => {
   }
 };
 
-// 1. PUBLIC: 1 Random Active Ad ማግኘት (Hero Zone ለ)
+// 1. PUBLIC: 1 Random Active Ad ማግኘት (Hero Zone ለ - Frontend)
 router.get('/', async (req, res) => {
   try {
     // 🎲 Random ad መምረጥ
@@ -36,7 +36,22 @@ router.get('/', async (req, res) => {
   }
 });
 
-// 2. ADMIN ONLY: አዲስ ማስታወቂያ መጨመር
+// 2. ADMIN ONLY: ሁሉንም Active ማስታወቂያዎችን ማግኘት (Admin Dashboard ለ)
+router.get('/all', requireAdmin, async (req, res) => {
+  try {
+    const ads = await Ad.find()
+      .select('title type mediaUrl imageUrl targetUrl isActive endDate createdAt')
+      .sort({ createdAt: -1 })
+      .limit(100);
+    
+    res.json(ads);
+  } catch (error) {
+    console.error('Ad GET /all Error:', error);
+    res.status(500).json({ message: 'የሰርቨር ስህተት', error: error.message });
+  }
+});
+
+// 3. ADMIN ONLY: አዲስ ማስታወቂያ መጨመር
 router.post('/', requireAdmin, async (req, res) => {
   try {
     const { title, type, mediaUrl, imageUrl, targetUrl, endDate } = req.body;
@@ -84,7 +99,7 @@ router.post('/', requireAdmin, async (req, res) => {
   }
 });
 
-// 3. ADMIN ONLY: ማስታወቂያን ማስወገድ (Delete)
+// 4. ADMIN ONLY: ማስታወቂያን ማስወገድ (Delete)
 router.delete('/:id', requireAdmin, async (req, res) => {
   try {
     const ad = await Ad.findByIdAndDelete(req.params.id);
@@ -98,7 +113,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// 4. ADMIN ONLY: ማስታወቂያን ማብራት/ማጥፋት
+// 5. ADMIN ONLY: ማስታወቂያን ማብራት/ማጥፋት
 router.put('/:id', requireAdmin, async (req, res) => {
   try {
     const { isActive } = req.body;
