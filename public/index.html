@@ -63,6 +63,156 @@
         }
         .tagline { color: #888; font-size: 1em; }
 
+        /* 🆕 Hero Zone Styles (Ad or Featured Fight) */
+        .hero-zone {
+            margin-bottom: 30px;
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+            min-height: 280px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            display: none;
+        }
+        .hero-zone.visible { display: block; }
+        .hero-ad {
+            width: 100%;
+            min-height: 280px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            text-decoration: none;
+        }
+        .hero-ad img, .hero-ad video {
+            width: 100%;
+            max-height: 280px;
+            object-fit: cover;
+            display: block;
+        }
+        .hero-ad-label {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #888;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.7em;
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+        .hero-fight {
+            padding: 30px 20px;
+            text-align: center;
+            position: relative;
+        }
+        .hero-fight::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(233, 69, 96, 0.15) 0%, rgba(255, 215, 0, 0.1) 100%);
+            z-index: 0;
+            pointer-events: none;
+        }
+        .hero-fight > * { position: relative; z-index: 1; }
+        .hero-fight-label {
+            font-size: 0.8em;
+            color: #ffd700;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 15px;
+        }
+        .hero-fighters {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .hero-fighter {
+            flex: 1;
+            text-align: center;
+        }
+        .hero-fighter-photo {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid #ffd700;
+            box-shadow: 0 4px 12px rgba(255, 215, 0, 0.3);
+            margin-bottom: 10px;
+            background: rgba(0,0,0,0.3);
+        }
+        .hero-fighter-emoji {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            border: 3px solid #ffd700;
+            box-shadow: 0 4px 12px rgba(255, 215, 0, 0.3);
+            margin: 0 auto 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3em;
+            background: rgba(0,0,0,0.3);
+        }
+        .hero-fighter-name {
+            font-family: 'Montserrat', sans-serif;
+            font-size: 1.1em;
+            font-weight: 800;
+            color: #ffffff;
+            margin-bottom: 5px;
+        }
+        .hero-fighter-record {
+            font-size: 0.85em;
+            color: #888;
+        }
+        .hero-vs {
+            font-family: 'Montserrat', sans-serif;
+            font-size: 2em;
+            font-weight: 900;
+            color: #e94560;
+            margin: 0 20px;
+            flex-shrink: 0;
+        }
+        .hero-countdown {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .countdown-box {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            border-radius: 10px;
+            padding: 10px 15px;
+            min-width: 60px;
+        }
+        .countdown-value {
+            font-family: 'Montserrat', sans-serif;
+            font-size: 1.5em;
+            font-weight: 900;
+            color: #ffd700;
+        }
+        .countdown-label {
+            font-size: 0.7em;
+            color: #888;
+            text-transform: uppercase;
+            margin-top: 4px;
+        }
+        .hero-live-now {
+            color: #e94560;
+            font-weight: 800;
+            font-size: 1.2em;
+            animation: pulse 1.5s infinite;
+        }
+
         .organizations-section { margin-bottom: 30px; }
         .org-scroll-container {
             display: flex;
@@ -388,6 +538,11 @@
             .fighter-photo { font-size: 3em; }
             .fighter-name { font-size: 0.95em; }
             .vs-badge { font-size: 1em !important; padding: 6px 12px !important; margin: 0 5px !important; }
+            .hero-fighter-photo, .hero-fighter-emoji { width: 80px; height: 80px; font-size: 2.5em; }
+            .hero-fighter-name { font-size: 0.95em; }
+            .hero-vs { font-size: 1.5em; margin: 0 10px; }
+            .countdown-box { padding: 8px 10px; min-width: 50px; }
+            .countdown-value { font-size: 1.2em; }
         }
     </style>
 </head>
@@ -402,7 +557,8 @@
             <p class="tagline">Premium Peer-to-Peer Boxing Match Predictions</p>
         </header>
 
-        <div id="ads-container" class="ads-container"></div>
+        <!-- 🆕 Hero Zone: Ad (if exists) OR Featured Fight (if no ad) -->
+        <div id="hero-zone" class="hero-zone"></div>
 
         <div id="organizations-container" class="organizations-section">
             <h2 class="section-title">🏢 Choose Organization</h2>
@@ -456,6 +612,7 @@
         const username = localStorage.getItem('username');
         const isVerified = localStorage.getItem('isVerified') === 'true';
         let selectedOrgId = null;
+        let countdownInterval = null;
 
         // 🔒 SECURITY FIRST: Prevent XSS by escaping HTML characters
         function escapeHTML(str) {
@@ -521,6 +678,151 @@
             document.querySelectorAll('.org-card').forEach(c => c.classList.remove('active'));
             if (element) element.classList.add('active');
             loadFights();
+        }
+
+        // 🆕 Hero Zone: Ad ካለ → Random Ad, Ad ከሌለ → Featured Fight + Countdown
+        async function loadHeroZone() {
+            const heroZone = document.getElementById('hero-zone');
+            
+            try {
+                const response = await fetch('/api/ads');
+                const ad = await response.json();
+                
+                if (ad && ad.mediaUrl) {
+                    // Ad ካለ → Random Ad ያሳይ
+                    const mediaUrl = ad.mediaUrl || ad.imageUrl;
+                    const isVideo = ad.type === 'video';
+                    const mediaElement = isVideo 
+                        ? `<video src="${escapeHTML(mediaUrl)}" autoplay muted loop playsinline></video>`
+                        : `<img src="${escapeHTML(mediaUrl)}" alt="${escapeHTML(ad.title || 'Ad')}">`;
+                    
+                    heroZone.innerHTML = `
+                        <a href="${escapeHTML(ad.targetUrl)}" target="_blank" rel="noopener noreferrer" class="hero-ad">
+                            ${mediaElement}
+                            <span class="hero-ad-label">Ad</span>
+                        </a>
+                    `;
+                    heroZone.classList.add('visible');
+                } else {
+                    // Ad ከሌለ → Featured Fight Banner + Countdown
+                    await loadFeaturedFight(heroZone);
+                }
+            } catch (error) {
+                console.error('Hero zone error:', error);
+                await loadFeaturedFight(heroZone);
+            }
+        }
+
+        async function loadFeaturedFight(heroZone) {
+            try {
+                const response = await fetch('/api/fights');
+                if (!response.ok) throw new Error('Failed to load fights');
+                const fights = await response.json();
+                
+                const upcomingFights = fights.filter(f => f.status === 'upcoming' || f.status === 'live');
+                
+                if (upcomingFights.length === 0) {
+                    heroZone.classList.remove('visible');
+                    heroZone.style.display = 'none';
+                    return;
+                }
+
+                // የመጀመሪያውን upcoming fight እንደ featured እንጠቀማለን
+                const featuredFight = upcomingFights[0];
+                const fightDate = new Date(featuredFight.date);
+                const now = new Date();
+                const timeDiff = fightDate - now;
+
+                const photo1 = featuredFight.fighter1.photo && (featuredFight.fighter1.photo.startsWith('http://') || featuredFight.fighter1.photo.startsWith('https://'))
+                    ? `<img src="${escapeHTML(featuredFight.fighter1.photo)}" alt="${escapeHTML(featuredFight.fighter1.name)}" class="hero-fighter-photo">`
+                    : `<div class="hero-fighter-emoji">${escapeHTML(featuredFight.fighter1.photo) || '🥊'}</div>`;
+                const photo2 = featuredFight.fighter2.photo && (featuredFight.fighter2.photo.startsWith('http://') || featuredFight.fighter2.photo.startsWith('https://'))
+                    ? `<img src="${escapeHTML(featuredFight.fighter2.photo)}" alt="${escapeHTML(featuredFight.fighter2.name)}" class="hero-fighter-photo">`
+                    : `<div class="hero-fighter-emoji">${escapeHTML(featuredFight.fighter2.photo) || '🥊'}</div>`;
+
+                heroZone.innerHTML = `
+                    <div class="hero-fight">
+                        <div class="hero-fight-label">🔥 Featured Fight</div>
+                        <div class="hero-fighters">
+                            <div class="hero-fighter">
+                                ${photo1}
+                                <div class="hero-fighter-name">${escapeHTML(featuredFight.fighter1.name)}</div>
+                                <div class="hero-fighter-record">${escapeHTML(featuredFight.fighter1.record)}</div>
+                            </div>
+                            <div class="hero-vs">VS</div>
+                            <div class="hero-fighter">
+                                ${photo2}
+                                <div class="hero-fighter-name">${escapeHTML(featuredFight.fighter2.name)}</div>
+                                <div class="hero-fighter-record">${escapeHTML(featuredFight.fighter2.record)}</div>
+                            </div>
+                        </div>
+                        <div class="hero-countdown" id="countdown">
+                            <div class="countdown-box">
+                                <div class="countdown-value" id="cd-days">00</div>
+                                <div class="countdown-label">Days</div>
+                            </div>
+                            <div class="countdown-box">
+                                <div class="countdown-value" id="cd-hours">00</div>
+                                <div class="countdown-label">Hours</div>
+                            </div>
+                            <div class="countdown-box">
+                                <div class="countdown-value" id="cd-mins">00</div>
+                                <div class="countdown-label">Mins</div>
+                            </div>
+                            <div class="countdown-box">
+                                <div class="countdown-value" id="cd-secs">00</div>
+                                <div class="countdown-label">Secs</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                heroZone.classList.add('visible');
+                heroZone.style.display = 'block';
+
+                // Countdown Timer ጀምር
+                if (timeDiff > 0) {
+                    startCountdown(fightDate);
+                } else {
+                    document.getElementById('countdown').innerHTML = '<div class="hero-live-now">🔴 LIVE NOW</div>';
+                }
+            } catch (error) {
+                console.error('Featured fight error:', error);
+                heroZone.classList.remove('visible');
+                heroZone.style.display = 'none';
+            }
+        }
+
+        function startCountdown(targetDate) {
+            if (countdownInterval) clearInterval(countdownInterval);
+
+            function updateCountdown() {
+                const now = new Date();
+                const diff = targetDate - now;
+
+                if (diff <= 0) {
+                    clearInterval(countdownInterval);
+                    const cdEl = document.getElementById('countdown');
+                    if (cdEl) cdEl.innerHTML = '<div class="hero-live-now">🔴 LIVE NOW</div>';
+                    return;
+                }
+
+                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+                const d = document.getElementById('cd-days');
+                const h = document.getElementById('cd-hours');
+                const m = document.getElementById('cd-mins');
+                const s = document.getElementById('cd-secs');
+                if (d) d.textContent = String(days).padStart(2, '0');
+                if (h) h.textContent = String(hours).padStart(2, '0');
+                if (m) m.textContent = String(minutes).padStart(2, '0');
+                if (s) s.textContent = String(seconds).padStart(2, '0');
+            }
+
+            updateCountdown();
+            countdownInterval = setInterval(updateCountdown, 1000);
         }
 
         async function loadFights() {
@@ -850,34 +1152,11 @@
             setTimeout(() => { element.style.display = 'none'; }, 4000);
         }
 
-        async function loadAds() {
-            try {
-                const response = await fetch('/api/ads');
-                const ads = await response.json();
-                const container = document.getElementById('ads-container');
-                if (!ads || ads.length === 0) { container.style.display = 'none'; return; }
-                container.innerHTML = '';
-                ads.forEach(ad => {
-                    const link = document.createElement('a');
-                    link.className = 'ad-banner';
-                    link.href = escapeHTML(ad.targetUrl);
-                    link.target = '_blank';
-                    link.rel = 'noopener noreferrer';
-                    const mediaUrl = ad.mediaUrl || ad.imageUrl;
-                    let mediaElement = ad.type === 'video' 
-                        ? `<video src="${escapeHTML(mediaUrl)}" autoplay muted loop playsinline></video>`
-                        : `<img src="${escapeHTML(mediaUrl)}" alt="${escapeHTML(ad.title)}">`;
-                    link.innerHTML = `<span class="ad-label">Ad</span>${mediaElement}`;
-                    container.appendChild(link);
-                });
-            } catch (error) { console.error('Ad error:', error); }
-        }
-
         document.addEventListener('DOMContentLoaded', () => {
             initializeUserInterface();
+            loadHeroZone(); // 🆕 Hero Zone (Ad or Featured Fight)
             loadOrganizations();
             loadFights();
-            loadAds();
         });
     </script>
 
