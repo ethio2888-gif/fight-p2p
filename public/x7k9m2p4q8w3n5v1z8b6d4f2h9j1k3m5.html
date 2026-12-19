@@ -45,6 +45,9 @@
         .message.success { background: rgba(78, 204, 163, 0.15); color: #4ecca3; border: 1px solid rgba(78, 204, 163, 0.3); }
         .message.error { background: rgba(233, 69, 96, 0.15); color: #e94560; border: 1px solid rgba(233, 69, 96, 0.3); }
         .upload-status { font-size: 0.8em; margin-top: 5px; min-height: 1.2em; color: #888; }
+        .ad-preview { max-width: 120px; max-height: 60px; border-radius: 6px; margin-top: 5px; }
+        .ad-active { color: #4ecca3; font-weight: 700; font-size: 0.8em; }
+        .ad-inactive { color: #e94560; font-weight: 700; font-size: 0.8em; }
         @media (max-width: 600px) {
             .row { flex-direction: column; gap: 10px; }
             .fight-item { flex-direction: column; align-items: flex-start; gap: 10px; }
@@ -95,7 +98,6 @@
                             </div>
                         </div>
                     </div>
-                    <!-- 🆕 Organization Dropdown -->
                     <div class="form-group">
                         <label>Organization</label>
                         <select id="fightOrganization" required>
@@ -164,7 +166,7 @@
 
         let editingFightId = null;
         let editingOrgId = null;
-        let allOrganizations = []; // 🆕 Store orgs for dropdown and rendering
+        let allOrganizations = [];
         
         const messageBox = document.getElementById('messageBox');
         const fightsList = document.getElementById('fightsList');
@@ -193,14 +195,13 @@
             document.getElementById(`tab-${tabName}`).classList.add('active');
             
             if (tabName === 'fights') {
-                loadOrganizationsForDropdown(); // 🆕 Load orgs for the dropdown
+                loadOrganizationsForDropdown();
                 loadFights();
             }
             if (tabName === 'orgs') loadOrganizations();
             if (tabName === 'ads') loadAds();
         }
 
-        // 🆕 Load organizations to populate the fight dropdown
         async function loadOrganizationsForDropdown() {
             try {
                 const res = await fetch('/api/organizations', { headers: { 'Authorization': `Bearer ${token}` } });
@@ -276,7 +277,6 @@
                 return;
             }
             fightsList.innerHTML = fights.map(fight => {
-                // 🆕 Find organization name for display
                 const org = allOrganizations.find(o => o._id === fight.organization);
                 const orgName = org ? ` • 🏢 ${escapeHTML(org.name)}` : '';
                 
@@ -305,7 +305,7 @@
             document.getElementById('f2Record').value = f2Record;
             document.getElementById('fightDate').value = date.split('T')[0];
             document.getElementById('fightStatus').value = status;
-            document.getElementById('fightOrganization').value = orgId || ''; // 🆕 Set organization
+            document.getElementById('fightOrganization').value = orgId || '';
             document.getElementById('existingF1Photo').value = f1Photo;
             document.getElementById('existingF2Photo').value = f2Photo;
             document.getElementById('upload1Status').innerText = '💡 Current photo kept if empty.';
@@ -339,7 +339,7 @@
             const existingF2Photo = document.getElementById('existingF2Photo').value || '🥊';
 
             const fightData = {
-                organization: document.getElementById('fightOrganization').value || null, // 🆕 Include organization ID
+                organization: document.getElementById('fightOrganization').value || null,
                 fighter1: { name: document.getElementById('f1Name').value, record: document.getElementById('f1Record').value || '0-0-0', photo: f1PhotoUrl || existingF1Photo },
                 fighter2: { name: document.getElementById('f2Name').value, record: document.getElementById('f2Record').value || '0-0-0', photo: f2PhotoUrl || existingF2Photo },
                 date: document.getElementById('fightDate').value,
@@ -534,11 +534,16 @@
         }
 
         // ==========================================
-        // 📢 ADS LOGIC
+        // 📢 ADS LOGIC (FIXED: /api/ads → /api/ads/all)
         // ==========================================
         async function loadAds() {
             try {
-                const res = await fetch('/api/ads', { headers: { 'Authorization': `Bearer ${token}` } });
+                // ✅ FIXED: Use /api/ads/all to get ALL ads (not 1 random)
+                const res = await fetch('/api/ads/all', { headers: { 'Authorization': `Bearer ${token}` } });
+                if (res.status === 403) {
+                    adsList.innerHTML = '<p style="text-align:center; color:#e94560;">Admin access required.</p>';
+                    return;
+                }
                 const ads = await res.json();
                 renderAds(ads);
             } catch (error) {
@@ -551,15 +556,49 @@
                 adsList.innerHTML = '<p style="text-align: center; color: #888;">No ads found.</p>';
                 return;
             }
-            adsList.innerHTML = ads.map(ad => `
-                <div class="fight-item">
-                    <div class="fight-info">
-                        <strong>${escapeHTML(ad.title)}</strong> <span style="font-size:0.8em; color:#888;">(${ad.type === 'video' ? '🎥 Video' : '🖼️ Image'})</span>
-                        <div class="fight-date">Link: ${escapeHTML(ad.targetUrl)}</div>
+            adsList.innerHTML = ads.map(ad => {
+                const statusClass = ad.isActive ? 'ad-active' : 'ad-inactive';
+                const statusText = ad.isActive ? '✅ Active' : '❌ Inactive';
+                const previewHtml = ad.type === 'video' 
+                    ? `<video src="${escapeHTML(ad.mediaUrl)}" muted class="ad-preview"></video>`
+                    : `<img src="${escapeHTML(ad.mediaUrl)}" class="ad-preview" alt="Ad">`;
+                
+                return `
+                    <div class="fight-item">
+                        <div class="fight-info">
+                            <strong>${escapeHTML(ad.title)}</strong> <span style="font-size:0.8em; color:#888;">(${ad.type === 'video' ? '🎥 Video' : '🖼️ Image'})</span>
+                            <div class="fight-date">Link: ${escapeHTML(ad.targetUrl)}</div>
+                            <div class="${statusClass}">${statusText}</div>
+                            ${previewHtml}
+                        </div>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button class="btn ${ad.isActive ? 'btn-danger' : 'btn-success'}" onclick="toggleAd('${escapeHTML(ad._id)}', ${!ad.isActive})">
+                                ${ad.isActive ? '🔴 Disable' : '🟢 Enable'}
+                            </button>
+                            <button class="btn btn-danger" onclick="deleteAd('${escapeHTML(ad._id)}')">🗑️ Delete</button>
+                        </div>
                     </div>
-                    <button class="btn btn-danger" onclick="deleteAd('${escapeHTML(ad._id)}')">🗑️ Delete</button>
-                </div>
-            `).join('');
+                `;
+            }).join('');
+        }
+
+        async function toggleAd(adId, newStatus) {
+            try {
+                const res = await fetch(`/api/ads/${adId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ isActive: newStatus })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showMessage(newStatus ? '✅ Ad enabled!' : '🔴 Ad disabled!', 'success');
+                    loadAds();
+                } else {
+                    showMessage('❌ ' + (data.message || 'Failed'), 'error');
+                }
+            } catch (error) {
+                showMessage('❌ Network error.', 'error');
+            }
         }
 
         document.getElementById('adForm').addEventListener('submit', async (e) => {
@@ -613,7 +652,7 @@
         }
 
         // Initialize first tab
-        loadOrganizationsForDropdown(); // 🆕 Load orgs on startup for the fights tab
+        loadOrganizationsForDropdown();
         loadFights();
     </script>
 </body>
