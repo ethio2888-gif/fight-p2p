@@ -7,23 +7,29 @@ const { requireAdmin } = require('../middleware/adminMiddleware');
 const isValidUrl = (string) => {
   try {
     const url = new URL(string);
-    // ለደህንነት http ወይም https ብቻ ይፈቀዳል (javascript: ወይም data: ይከለከላሉ)
     return url.protocol === 'http:' || url.protocol === 'https:';
   } catch (_) {
     return false;
   }
 };
 
-// 1. PUBLIC: ሁሉንም Active ማስታወቂያዎችን ማግኘት
+// 1. PUBLIC: 1 Random Active Ad ማግኘት (Hero Zone ለ)
 router.get('/', async (req, res) => {
   try {
-    // 🚀 HIGH TRAFFIC: Limit results to prevent loading thousands of records
+    // 🎲 Random ad መምረጥ
     const ads = await Ad.find({ isActive: true })
       .select('title type mediaUrl imageUrl targetUrl isActive')
-      .sort({ createdAt: -1 })
-      .limit(50); 
+      .limit(50);
     
-    res.json(ads);
+    if (ads.length === 0) {
+      return res.json(null); // Ad የለም
+    }
+
+    // 🎲 Random index መምረጥ
+    const randomIndex = Math.floor(Math.random() * ads.length);
+    const randomAd = ads[randomIndex];
+    
+    res.json(randomAd);
   } catch (error) {
     console.error('Ad GET Error:', error);
     res.status(500).json({ message: 'የሰርቨር ስህተት', error: error.message });
@@ -35,7 +41,6 @@ router.post('/', requireAdmin, async (req, res) => {
   try {
     const { title, type, mediaUrl, imageUrl, targetUrl, endDate } = req.body;
     
-    // ✅ Security: Input Validation & Sanitization
     const finalMediaUrl = mediaUrl || imageUrl;
     const cleanTitle = title ? String(title).trim() : '';
     
@@ -52,12 +57,10 @@ router.post('/', requireAdmin, async (req, res) => {
       return res.status(400).json({ message: 'ዓይነቱ image ወይም video ብቻ መሆን አለበት' });
     }
 
-    // 🔒 SECURITY FIRST: ሊንኮቹ ትክክለኛ HTTP/HTTPS መሆናቸውን ማረጋገጥ
     if (!isValidUrl(finalMediaUrl) || !isValidUrl(targetUrl)) {
       return res.status(400).json({ message: 'ሚዲያ ሊንክ እና የሚሄድበት ሊንክ ትክክለኛ የ HTTP/HTTPS ሊንክ መሆን አለባቸው' });
     }
 
-    // 🔒 SECURITY FIRST: የመጨረሻ ቀን ቢኖር ትክክለኛነቱን ማረጋገጥ
     if (endDate && isNaN(Date.parse(endDate))) {
       return res.status(400).json({ message: 'ትክክለኛ ያልሆነ የመጨረሻ ቀን ቅርጸት' });
     }
@@ -66,7 +69,7 @@ router.post('/', requireAdmin, async (req, res) => {
       title: cleanTitle,
       type: finalType,
       mediaUrl: finalMediaUrl,
-      imageUrl: finalMediaUrl, // ለ backward compatibility
+      imageUrl: finalMediaUrl,
       targetUrl,
       endDate: endDate || null,
       isActive: true,
