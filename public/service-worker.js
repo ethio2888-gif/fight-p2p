@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fight-p2p-v1';
+const CACHE_NAME = 'fight-p2p-v2';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -14,7 +14,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => {
-        console.log('Opened cache');
+        console.log('Opened cache v2');
         return cache.addAll(urlsToCache);
       })
   );
