@@ -97,7 +97,7 @@
         }
         .top-bar-avatar:hover { transform: scale(1.1); }
 
-        /* 🆕 Hero Zone Styles (FULL WIDTH) */
+        /* 🆕 Hero Zone Styles (SMART-STICKY: hide on scroll down, show on scroll up) */
         .hero-zone {
             margin: 0;
             border-radius: 0;
@@ -108,8 +108,11 @@
             border: none;
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
             display: none;
+            transition: transform 0.3s ease;
+            will-change: transform;
         }
         .hero-zone.visible { display: block; }
+        .hero-zone.hidden { transform: translateY(-100%); }
         .hero-ad {
             width: 100%;
             min-height: 190px;
@@ -293,15 +296,6 @@
         .org-card.active .org-name { color: #ffd700; }
 
         .fights-section { margin-bottom: 30px; }
-        .section-title {
-            font-family: 'Montserrat', sans-serif;
-            font-size: 1.2em;
-            font-weight: 800;
-            color: #ffffff;
-            margin-bottom: 15px;
-            padding-left: 15px;
-            border-left: 4px solid #e94560;
-        }
 
         .fight-card {
             padding: 20px 15px;
@@ -558,7 +552,6 @@
             .countdown-value { font-size: 1em; }
             .top-bar-logo { font-size: 1.1em; }
             .top-bar-balance { font-size: 0.8em; padding: 5px 10px; }
-            .section-title { font-size: 1.1em; }
         }
     </style>
 </head>
@@ -578,7 +571,7 @@
         </div>
     </div>
 
-    <!-- 🆕 Hero Zone: Ad (if exists) OR Featured Fight (if no ad) - FULL WIDTH -->
+    <!-- 🆕 Hero Zone: Ad (if exists) OR Featured Fight (if no ad) - SMART-STICKY -->
     <div id="hero-zone" class="hero-zone"></div>
 
     <div class="container">
@@ -587,7 +580,6 @@
         </div>
 
         <div id="upcoming-section" class="fights-section">
-            <h2 class="section-title">🔥 Upcoming Fights</h2>
             <div id="upcoming-fights-container"></div>
         </div>
 
@@ -634,6 +626,8 @@
         const isVerified = localStorage.getItem('isVerified') === 'true';
         let selectedOrgId = null;
         let countdownInterval = null;
+        let lastScrollY = 0;
+        let ticking = false;
 
         // 🔒 SECURITY FIRST: Prevent XSS by escaping HTML characters
         function escapeHTML(str) {
@@ -665,6 +659,37 @@
                 avatarEl.textContent = '?';
                 avatarEl.href = '/login.html';
             }
+        }
+
+        // 🆕 SMART-STICKY: Hide hero zone on scroll down, show on scroll up
+        function initSmartSticky() {
+            const heroZone = document.getElementById('hero-zone');
+            
+            window.addEventListener('scroll', () => {
+                if (!ticking) {
+                    window.requestAnimationFrame(() => {
+                        const currentScrollY = window.scrollY;
+                        
+                        // Only apply after scrolling past 100px (avoid initial load flicker)
+                        if (currentScrollY > 100) {
+                            if (currentScrollY > lastScrollY) {
+                                // Scrolling DOWN → hide hero zone
+                                heroZone.classList.add('hidden');
+                            } else {
+                                // Scrolling UP → show hero zone
+                                heroZone.classList.remove('hidden');
+                            }
+                        } else {
+                            // At top → always show
+                            heroZone.classList.remove('hidden');
+                        }
+                        
+                        lastScrollY = currentScrollY;
+                        ticking = false;
+                    });
+                    ticking = true;
+                }
+            }, { passive: true });
         }
 
         async function loadOrganizations() {
@@ -737,122 +762,15 @@
                     }
                     heroZone.classList.add('visible');
                 } else {
-                    await loadFeaturedFight(heroZone);
+                    // Ad ከሌለ → Hero Zone ሙሉ በሙሉ ይወገዳል (ባዶ ቦታ አይኖርም)
+                    heroZone.classList.remove('visible');
+                    heroZone.style.display = 'none';
                 }
             } catch (error) {
                 console.error('Hero zone error:', error);
-                await loadFeaturedFight(heroZone);
-            }
-        }
-
-        async function loadFeaturedFight(heroZone) {
-            try {
-                const response = await fetch('/api/fights');
-                if (!response.ok) throw new Error('Failed to load fights');
-                const fights = await response.json();
-                
-                const upcomingFights = fights.filter(f => f.status === 'upcoming' || f.status === 'live');
-                
-                if (upcomingFights.length === 0) {
-                    heroZone.classList.remove('visible');
-                    heroZone.style.display = 'none';
-                    return;
-                }
-
-                const featuredFight = upcomingFights[0];
-                const fightDate = new Date(featuredFight.date);
-                const now = new Date();
-                const timeDiff = fightDate - now;
-
-                const photo1 = featuredFight.fighter1.photo && (featuredFight.fighter1.photo.startsWith('http://') || featuredFight.fighter1.photo.startsWith('https://'))
-                    ? `<img src="${escapeHTML(featuredFight.fighter1.photo)}" alt="${escapeHTML(featuredFight.fighter1.name)}" class="hero-fighter-photo">`
-                    : `<div class="hero-fighter-emoji">${escapeHTML(featuredFight.fighter1.photo) || '🥊'}</div>`;
-                const photo2 = featuredFight.fighter2.photo && (featuredFight.fighter2.photo.startsWith('http://') || featuredFight.fighter2.photo.startsWith('https://'))
-                    ? `<img src="${escapeHTML(featuredFight.fighter2.photo)}" alt="${escapeHTML(featuredFight.fighter2.name)}" class="hero-fighter-photo">`
-                    : `<div class="hero-fighter-emoji">${escapeHTML(featuredFight.fighter2.photo) || '🥊'}</div>`;
-
-                heroZone.innerHTML = `
-                    <div class="hero-fight">
-                        <div class="hero-fight-label">🔥 Featured Fight</div>
-                        <div class="hero-fighters">
-                            <div class="hero-fighter">
-                                ${photo1}
-                                <div class="hero-fighter-name">${escapeHTML(featuredFight.fighter1.name)}</div>
-                                <div class="hero-fighter-record">${escapeHTML(featuredFight.fighter1.record)}</div>
-                            </div>
-                            <div class="hero-vs">VS</div>
-                            <div class="hero-fighter">
-                                ${photo2}
-                                <div class="hero-fighter-name">${escapeHTML(featuredFight.fighter2.name)}</div>
-                                <div class="hero-fighter-record">${escapeHTML(featuredFight.fighter2.record)}</div>
-                            </div>
-                        </div>
-                        <div class="hero-countdown" id="countdown">
-                            <div class="countdown-box">
-                                <div class="countdown-value" id="cd-days">00</div>
-                                <div class="countdown-label">Days</div>
-                            </div>
-                            <div class="countdown-box">
-                                <div class="countdown-value" id="cd-hours">00</div>
-                                <div class="countdown-label">Hours</div>
-                            </div>
-                            <div class="countdown-box">
-                                <div class="countdown-value" id="cd-mins">00</div>
-                                <div class="countdown-label">Mins</div>
-                            </div>
-                            <div class="countdown-box">
-                                <div class="countdown-value" id="cd-secs">00</div>
-                                <div class="countdown-label">Secs</div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-                heroZone.classList.add('visible');
-                heroZone.style.display = 'block';
-
-                if (timeDiff > 0) {
-                    startCountdown(fightDate);
-                } else {
-                    document.getElementById('countdown').innerHTML = '<div class="hero-live-now">🔴 LIVE NOW</div>';
-                }
-            } catch (error) {
-                console.error('Featured fight error:', error);
                 heroZone.classList.remove('visible');
                 heroZone.style.display = 'none';
             }
-        }
-
-        function startCountdown(targetDate) {
-            if (countdownInterval) clearInterval(countdownInterval);
-
-            function updateCountdown() {
-                const now = new Date();
-                const diff = targetDate - now;
-
-                if (diff <= 0) {
-                    clearInterval(countdownInterval);
-                    const cdEl = document.getElementById('countdown');
-                    if (cdEl) cdEl.innerHTML = '<div class="hero-live-now">🔴 LIVE NOW</div>';
-                    return;
-                }
-
-                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-                const d = document.getElementById('cd-days');
-                const h = document.getElementById('cd-hours');
-                const m = document.getElementById('cd-mins');
-                const s = document.getElementById('cd-secs');
-                if (d) d.textContent = String(days).padStart(2, '0');
-                if (h) h.textContent = String(hours).padStart(2, '0');
-                if (m) m.textContent = String(minutes).padStart(2, '0');
-                if (s) s.textContent = String(seconds).padStart(2, '0');
-            }
-
-            updateCountdown();
-            countdownInterval = setInterval(updateCountdown, 1000);
         }
 
         async function loadFights() {
@@ -1188,6 +1106,7 @@
             loadHeroZone();
             loadOrganizations();
             loadFights();
+            initSmartSticky(); // 🆕 Smart-sticky scroll behavior
         });
     </script>
 
